@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kho từ tiếng Anh · Học ngắt quãng</title>
+<meta name="description" content="Kho từ vựng, cụm từ, ngữ pháp tiếng Anh và ôn tập ngắt quãng.">
+<meta name="theme-color" content="#eef4fb">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Noto+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+<header class="appbar">
+  <div class="appbar__inner">
+    <div class="brand">
+      <span class="brand__mark">En</span>
+      <span class="brand__name">Kho từ tiếng Anh</span>
+    </div>
+    <nav class="nav nav--top" id="navTop"></nav>
+    <div class="appbar__actions">
+      <span class="pill" id="dbInfo" title="Dữ liệu đang nằm trong máy này"></span>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ══════════ KHO ══════════ -->
+  <section class="view" id="view-kho">
+    <div class="toolbar">
+      <div class="seg" id="segKind">
+        <button class="seg__btn is-on" data-kind="word">Từ vựng</button>
+        <button class="seg__btn" data-kind="phrase">Cụm từ</button>
+        <button class="seg__btn" data-kind="sentence">Câu mẫu</button>
+        <button class="seg__btn" data-kind="specialized">Chuyên ngành</button>
+      </div>
+      <div class="search">
+        <span class="search__ico">⌕</span>
+        <input id="q" type="search" placeholder="Tìm từ, nghĩa tiếng Việt, ví dụ…" autocomplete="off">
+      </div>
+      <div class="toolbar__row">
+        <label class="field">
+          <span class="field__lbl">Nhóm theo</span>
+          <select id="groupBy">
+            <option value="letter">Chữ cái đầu</option>
+            <option value="cefr">Mức CEFR</option>
+            <option value="type">Loại / từ loại</option>
+            <option value="category">Chủ đề</option>
+            <option value="source">Nguồn</option>
+            <option value="status">Tình trạng dữ liệu</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field__lbl">Lọc</span>
+          <select id="filter">
+            <option value="">Tất cả</option>
+            <option value="complete">Đã có nghĩa</option>
+            <option value="missing">Cần bổ sung nghĩa</option>
+            <option value="multi">Nhiều nghĩa</option>
+            <option value="study" data-spec>Thuật ngữ học (có thẻ ôn)</option>
+            <option value="ref" data-spec>Từ điển tra cứu</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <p class="meta" id="khoMeta"></p>
+    <div id="khoList"></div>
+  </section>
+
+  <!-- ══════════ HỌC ══════════ -->
+  <section class="view" id="view-hoc">
+    <div class="hoc">
+      <div class="hoc__bar">
+        <span class="hc hc--new" title="Thẻ mới"><b id="hcNew">0</b> mới</span>
+        <span class="hc hc--learn" title="Đang học (vừa sai hoặc mới học)"><b id="hcLearn">0</b> đang học</span>
+        <span class="hc hc--rev" title="Thẻ đến hạn ôn"><b id="hcRev">0</b> ôn</span>
+        <span class="hint" id="hcDone"></span>
+        <button class="btn btn--sm" id="hcUndo" disabled title="Hoàn tác lần chấm vừa rồi (Ctrl+Z)">↶ Hoàn tác</button>
+      </div>
+      <div class="panel qc" id="hocCard"></div>
+      <div class="hoc__act" id="hocAct"></div>
+      <p class="hint hoc__keys">Phím tắt: Space/Enter để lật hoặc kiểm tra · 1 Lại · 2 Khó · 3 Tốt · 4 Dễ · Ctrl+Z hoàn tác</p>
+    </div>
+    <div class="panel" id="hocStats"></div>
+  </section>
+
+  <!-- ══════════ NGỮ PHÁP ══════════ -->
+  <section class="view" id="view-nguphap">
+    <div class="toolbar">
+      <div class="search">
+        <span class="search__ico">⌕</span>
+        <input id="gQ" type="search" placeholder="Tìm chủ điểm: điều kiện, bị động, wish…" autocomplete="off">
+      </div>
+      <div class="toolbar__row">
+        <label class="field">
+          <span class="field__lbl">Cấp độ</span>
+          <select id="gLevel">
+            <option value="">Tất cả</option>
+            <option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <p class="meta" id="gMeta"></p>
+    <div id="gTopics"></div>
+    <h3 class="gnotes__t">Ghi chép gốc của bạn</h3>
+    <p class="hint">Các ghi chép ngữ pháp bạn đã gom từ file Word, Excel. Ghi chép trùng chủ điểm cũng hiện ở cuối trang chủ điểm đó.</p>
+    <div id="gramList"></div>
+  </section>
+
+  <!-- ══════════ CÀI ĐẶT ══════════ -->
+  <section class="view" id="view-caidat">
+    <div class="panel">
+      <h3 class="panel__title">Dữ liệu trong máy</h3>
+      <p class="hint" id="dataInfo"></p>
+      <div class="row">
+        <button class="btn" id="btnReseed">Nạp lại dữ liệu tổng hợp</button>
+        <button class="btn" id="btnExport">Xuất file sao lưu</button>
+      </div>
+      <p class="hint">Nạp lại dùng khi bạn chạy lại script tổng hợp. Từ bạn đã sửa trong app sẽ được giữ, các từ khác lấy bản mới.</p>
+      <div class="status" id="dataStatus"></div>
+    </div>
+    <div class="panel" id="syncPanel">
+      <h3 class="panel__title">Đồng bộ giữa các máy</h3>
+      <div id="syncSetup" hidden>
+        <p class="hint">Dán địa chỉ dự án Supabase (Project URL) và khoá <b>anon public</b> (hoặc <b>publishable</b>) lấy ở Supabase → Project Settings → API. Không dán khoá service_role / secret.</p>
+        <label class="field field--block"><span class="field__lbl">Project URL</span><input id="sbUrl" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
+        <label class="field field--block"><span class="field__lbl">Khoá anon / publishable</span><input id="sbKey" placeholder="eyJ… hoặc sb_publishable_…" autocomplete="off"></label>
+        <div class="row"><button class="btn btn--primary" id="sbSave">Lưu</button></div>
+      </div>
+      <form id="syncLogin" hidden>
+        <p class="hint">Đăng nhập để lưu từ đã sửa, thẻ ôn và lịch sử ôn lên mạng. Dùng cùng email và mật khẩu trên điện thoại và máy tính.</p>
+        <label class="field field--block"><span class="field__lbl">Email</span><input id="sbEmail" type="email" autocomplete="username"></label>
+        <label class="field field--block"><span class="field__lbl">Mật khẩu</span><input id="sbPass" type="password" autocomplete="current-password" minlength="6"></label>
+        <div class="row">
+          <button class="btn btn--primary" id="sbIn">Đăng nhập</button>
+          <button class="btn btn--sm" type="button" id="sbReset" style="margin-left:auto">Đổi dự án</button>
+        </div>
+      </form>
+      <div id="syncOn" hidden>
+        <p id="syncWho"></p>
+        <div class="row">
+          <button class="btn btn--primary" id="sbNow">Đồng bộ ngay</button>
+          <button class="btn" id="sbOut">Đăng xuất</button>
+        </div>
+      </div>
+      <div class="status" id="syncStatus"></div>
+    </div>
+    <div class="panel">
+      <h3 class="panel__title">Ôn tập</h3>
+      <div class="cfg-grid">
+        <label class="field"><span class="field__lbl">Nghĩa mới mỗi ngày</span><input type="number" id="cfgNew" min="0" max="100"></label>
+        <label class="field"><span class="field__lbl">Tối đa lượt ôn mỗi ngày</span><input type="number" id="cfgMax" min="10" max="2000" step="10"></label>
+        <label class="field"><span class="field__lbl">Mục tiêu nhớ</span>
+          <select id="cfgRet"><option value="0.85">85% (ít thẻ hơn)</option><option value="0.9">90% (khuyên dùng)</option><option value="0.95">95% (nhiều thẻ hơn)</option></select></label>
+        <label class="field"><span class="field__lbl">Thứ tự từ mới</span>
+          <select id="cfgOrder"><option value="cefr">Dễ trước (A1 → C2), từ thông dụng trước</option><option value="freq">Thông dụng nhất trước</option><option value="source">Theo thứ tự trong kho</option><option value="random">Ngẫu nhiên</option></select></label>
+      </div>
+      <div class="sec__t" style="margin-top:12px">Lấy từ mới từ</div>
+      <div class="row">
+        <label class="check"><input type="checkbox" data-kind="word"> Từ vựng</label>
+        <label class="check"><input type="checkbox" data-kind="phrase"> Cụm từ</label>
+        <label class="check"><input type="checkbox" data-kind="specialized"> Chuyên ngành</label>
+      </div>
+      <div class="sec__t">Kiểu thẻ</div>
+      <div class="row">
+        <label class="check"><input type="checkbox" data-type="en_vi"> Từ → Nghĩa</label>
+        <label class="check"><input type="checkbox" data-type="vi_en"> Nghĩa → Gõ từ</label>
+        <label class="check"><input type="checkbox" data-type="listen"> Nghe → Gõ từ</label>
+        <label class="check"><input type="checkbox" data-type="cloze"> Điền vào câu</label>
+      </div>
+      <label class="check"><input type="checkbox" id="cfgAutoAudio"> Tự đọc từ khi hiện thẻ</label>
+      <p class="hint">Mỗi nghĩa của một từ là một đơn vị học. Thẻ của cùng một nghĩa được giãn ra vài ngày, và mỗi ngày chỉ ôn một thẻ của một từ. Lịch ôn dùng thuật toán FSRS. Thay đổi kiểu thẻ chỉ áp dụng cho từ mới. Bạn có thể thêm hay bỏ từng từ ngay trong Kho từ.</p>
+      <div class="status" id="srsStatus"></div>
+    </div>
+    <div class="panel">
+      <h3 class="panel__title">Phát âm</h3>
+      <label class="field field--block">
+        <span class="field__lbl">Giọng</span>
+        <select id="cfgAccent">
+          <option value="en-GB">Anh (UK)</option>
+          <option value="en-US">Mỹ (US)</option>
+        </select>
+      </label>
+      <div class="row">
+        <button class="btn" id="btnTestVoice">Thử phát âm "pronunciation"</button>
+      </div>
+      <div class="status" id="voiceStatus"></div>
+    </div>
+    <div class="panel">
+      <h3 class="panel__title">IPA và audio người thật</h3>
+      <p class="hint">App tự lấy IPA và file phát âm thật (giọng Anh/Mỹ) từ từ điển mở Free Dictionary API, lưu lại trong máy nên mỗi từ chỉ tải một lần. Từ nào không có audio thật thì đọc bằng giọng máy.</p>
+      <p class="hint" id="pronInfo"></p>
+      <label class="check"><input type="checkbox" id="cfgPronAuto"> Tự lấy dần trong nền khi mở app (chậm, không làm phiền)</label>
+      <div class="row">
+        <button class="btn" id="btnPronAll">Lấy ngay cho tất cả từ còn thiếu</button>
+        <button class="btn" id="btnPronStop" hidden>Dừng</button>
+      </div>
+      <div class="status" id="pronStatus"></div>
+    </div>
+    <div class="panel panel--danger">
+      <h3 class="panel__title">Xoá dữ liệu trên thiết bị này</h3>
+      <div class="row"><button class="btn btn--danger" id="btnWipe">Xoá sạch và nạp lại từ đầu</button></div>
+    </div>
+    <p class="foot">Kho từ tiếng Anh · bước 6 (đồng bộ Supabase). Dữ liệu nằm trong trình duyệt của máy này và được đồng bộ lên Supabase khi bạn đăng nhập.</p>
+  </section>
+
+</main>
+
+<nav class="nav nav--bottom" id="navBottom"></nav>
+<div id="modalRoot"></div>
+<div id="toastRoot" class="toasts"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/dexie@4.4.2/dist/dexie.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ts-fsrs@6.0.1/dist/index.umd.js"></script>
+<script src="js/util.js?v=1"></script>
+<script src="js/db.js?v=3"></script>
+<script src="js/speech.js?v=2"></script>
+<script src="js/pron.js?v=1"></script>
+<script src="js/kho.js?v=3"></script>
+<script src="js/grammar.js?v=3"></script>
+<script src="js/srs.js?v=4"></script>
+<script src="js/hoc.js?v=1"></script>
+<script src="js/sync.js?v=2"></script>
+<script src="js/app.js?v=6"></script>
+<script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>

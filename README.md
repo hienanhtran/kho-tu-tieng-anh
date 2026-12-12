@@ -1,0 +1,39 @@
+# Kho từ tiếng Anh
+
+App học từ vựng tiếng Anh cá nhân: kho tra cứu, ngữ pháp và ôn tập ngắt quãng (FSRS), đồng bộ giữa các máy qua Supabase.
+
+## Mở app
+
+- **Trên mạng:** mở link GitHub Pages của repo này (Settings → Pages hiện link).
+- **Trên máy:** bấm đúp `index.html`.
+- **Trên điện thoại:** mở link bằng Chrome (Android) hoặc Safari (iPhone), rồi chọn **Thêm vào màn hình chính**. App mở như một ứng dụng riêng và vẫn chạy khi mất mạng (sau lần mở đầu tiên có mạng).
+
+## Các tab
+
+| Tab | Dùng để |
+|---|---|
+| **Kho từ** | Tra 5.700 từ, cụm từ, thuật ngữ và câu mẫu. Bấm 🔊 để nghe. Mở một từ để xem đủ nghĩa, ví dụ, sửa nội dung, hoặc bấm **Học từ này** để đưa vào lịch ôn. |
+| **Ôn tập** | Ôn thẻ đến hạn và học từ mới mỗi ngày. 4 kiểu thẻ: Từ → Nghĩa, Nghĩa → Gõ từ, Nghe → Gõ từ, Điền vào câu. Chấm bằng 4 nút Lại / Khó / Tốt / Dễ; app tính ngày ôn tiếp theo. |
+| **Ngữ pháp** | 59 chủ điểm có giải thích và bài luyện nhanh. |
+| **Cài đặt** | Đăng nhập đồng bộ, số từ mới mỗi ngày, mục tiêu nhớ, kiểu thẻ, giọng đọc, sao lưu. |
+
+## Phím tắt khi ôn
+
+- `Space` / `Enter`: lật thẻ, kiểm tra câu gõ, hoặc chấm theo gợi ý
+- `1` `2` `3` `4`: Lại, Khó, Tốt, Dễ
+- `Ctrl+Z`: hoàn tác lần chấm vừa rồi
+
+## Đồng bộ
+
+Dữ liệu học nằm trong trình duyệt của từng máy. Vào **Cài đặt → Đồng bộ giữa các máy** và đăng nhập (một lần mỗi máy) thì từ đã sửa, thẻ ôn và lịch sử ôn được gửi lên Supabase vài giây sau mỗi thay đổi và kéo về trên máy khác. Mất mạng thì thay đổi được giữ lại và gửi khi có mạng.
+
+Khoá Supabase trong `js/sync.js` là khoá công khai (publishable). Dữ liệu được bảo vệ bằng tài khoản đăng nhập: bảng có Row Level Security, chỉ chủ tài khoản đọc/ghi được. Đăng ký tài khoản mới đã bị tắt trên dự án.
+
+## Cập nhật nội dung
+
+Nội dung gốc được tổng hợp bằng script trong thư mục dự án (không nằm trong repo này):
+
+- Từ vựng: chạy script tổng hợp rồi vào Cài đặt → **Nạp lại dữ liệu tổng hợp**. Từ đã sửa trong app được giữ.
+- Ngữ pháp: sửa `data/ngu-phap/*.json` rồi chạy `python tools/build_grammar.py`.
+
+Sau khi sửa file, đẩy lên GitHub là trang tự cập nhật sau khoảng 1 phút.
