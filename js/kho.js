@@ -62,6 +62,7 @@
     Kho.shown = {};
     // IPA đã tải trước đây: dán vào các mục còn thiếu (không cần mạng)
     if (window.Pron) { await Pron.loadCache(); await Pron.applyCached(entries); }
+    if (Kho.fillDomains) Kho.fillDomains();
   };
 
   /* ───────── nhóm & lọc ───────── */
@@ -111,7 +112,8 @@
         : filter === 'missing' ? !hasMeaning(e)
           : filter === 'multi' ? (e.senses || []).length > 1
             : filter === 'study' ? !e.ref
-              : filter === 'ref' ? e.ref : true);
+              : filter === 'ref' ? e.ref
+                : filter.startsWith('dom:') ? e.domain === filter.slice(4) : true);
     }
     const fq = fold(q.trim());
     if (!fq) return list;
@@ -311,7 +313,7 @@
       if (!b) return;
       U.$$('#segKind .seg__btn').forEach((x) => x.classList.toggle('is-on', x === b));
       Kho.state.kind = b.dataset.kind;
-      if (filterSel.querySelector(`option[value="${Kho.state.filter}"][data-spec]`) && b.dataset.kind !== 'specialized') {
+      if ((Kho.state.filter.startsWith('dom:') || filterSel.querySelector(`option[value="${Kho.state.filter}"][data-spec]`)) && b.dataset.kind !== 'specialized') {
         Kho.state.filter = ''; filterSel.value = '';
       }
       syncFilter();
@@ -320,6 +322,20 @@
     $('#q').addEventListener('input', U.debounce((ev) => { Kho.state.q = ev.target.value; Kho.render(); }, 160));
     $('#groupBy').addEventListener('change', (ev) => { Kho.state.groupBy = ev.target.value; Kho.render(); });
     filterSel.addEventListener('change', (ev) => { Kho.state.filter = ev.target.value; Kho.render(); });
+    // lọc theo chuyên ngành (chỉ hiện ở tab Chuyên ngành)
+    Kho.domains = () => {
+      const c = {};
+      for (const e of (Kho.data && Kho.data.specialized) || []) if (e.domain) c[e.domain] = (c[e.domain] || 0) + 1;
+      return Object.entries(c).sort((a, b) => b[1] - a[1]);
+    };
+    Kho.fillDomains = () => {
+      filterSel.querySelectorAll('[data-dom]').forEach((o) => o.remove());
+      const g = document.createElement('optgroup');
+      g.label = 'Chuyên ngành'; g.setAttribute('data-spec', ''); g.setAttribute('data-dom', '');
+      g.innerHTML = Kho.domains().map(([d, n]) => `<option value="dom:${U.esc(d)}">${U.esc(d)} (${n})</option>`).join('');
+      filterSel.appendChild(g);
+      syncFilter();
+    };
     syncFilter();
 
     $('#khoList').addEventListener('click', (ev) => {

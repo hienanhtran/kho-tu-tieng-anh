@@ -138,6 +138,36 @@
     return null;
   };
 
+  /* ───────── Học theo phạm vi / kiểu thẻ (chọn ở đầu trang Ôn tập) ───────── */
+  // src: '' (theo Cài đặt) | word | phrase | specialized | dom:<chuyên ngành> | gram ; type: '' (trộn) | một kiểu thẻ
+  S.focus = { src: '', type: '' };
+  let entMap = null, entSrc = null;
+  const entOf = (id) => {
+    if (!window.Kho || !Kho.data) return null;
+    if (entSrc !== Kho.data) {
+      entMap = new Map(); entSrc = Kho.data;
+      for (const k of ['word', 'phrase', 'specialized']) for (const e of Kho.data[k]) entMap.set(e.id, e);
+    }
+    return entMap.get(id);
+  };
+  const single = (e) => !/\s/.test(String(e.head).trim());
+  S.inSrc = (e, src) => {
+    src = src == null ? S.focus.src : src;
+    if (!src) return true;
+    if (!e) return false;
+    if (src === 'word') return e.kind === 'word' || (e.kind === 'specialized' && single(e));
+    if (src.startsWith('dom:')) return e.kind === 'specialized' && e.domain === src.slice(4);
+    return e.kind === src;
+  };
+  S.match = (c) => {
+    const { src, type } = S.focus;
+    if (type && c.type !== type) return false;
+    if (!src) return true;
+    if (src === 'gram') return c.type === 'gram';
+    if (c.type === 'gram') return false;
+    return S.inSrc(entOf(c.entryId));
+  };
+
   /* ───────── chọn từ mới ───────── */
   const CEFR = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
   const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -149,9 +179,11 @@
     if (!window.Kho || !Kho.data) return [];
     const o = S.cfg.order;
     const lists = [];
+    const src = S.focus.src;
+    if (src === 'gram') return [];
     for (const [k, w] of [['word', 3], ['phrase', 1], ['specialized', 1]]) {
-      if (!S.cfg.kinds[k]) continue;
-      const list = Kho.data[k].filter((e) => !e.ref && (e.senses || []).some(usable));
+      if (src ? !Kho.data[k].some((e) => S.inSrc(e)) : !S.cfg.kinds[k]) continue;
+      const list = Kho.data[k].filter((e) => !e.ref && (e.senses || []).some(usable) && S.inSrc(e));
       const by = o === 'random' ? (e) => hash(e.id)
         : o === 'source' || k !== 'word' ? null
         : o === 'freq' ? (e) => -(e.freq || 0)
@@ -251,18 +283,20 @@
     const reviewed = done.filter((r) => r.state !== 0).length;
     const seen = new Map();          // entryId → cardId đã ôn hôm nay
     for (const r of done) seen.set(r.entryId, r.cardId);
-    const cand = await DB.db.cards.where('due').belowOrEqual(now + LEARN_AHEAD).toArray();
+    let cand = (await DB.db.cards.where('due').belowOrEqual(now + LEARN_AHEAD).toArray()).filter(S.match);
+    // chọn riêng một kiểu thẻ: thẻ mới của kiểu đó được học ngay, không phải đợi lịch giãn
+    if (S.focus.type) cand = cand.concat((await DB.db.cards.filter((c) => c.state === 0).toArray()).filter((c) => c.due > now + LEARN_AHEAD && S.match(c)));
     const ok = cand.filter((c) => {
       if (skip && skip.has(c.id)) return false;
       const learning = c.state === 1 || c.state === 3;
-      if (!learning && c.due > now) return false;             // chỉ học trước thẻ đang trong bước học
+      if (!learning && c.due > now && !(S.focus.type && c.state === 0)) return false;             // chỉ học trước thẻ đang trong bước học
       const sib = seen.get(c.entryId);
-      if (sib && sib !== c.id && !learning && c.type !== 'gram') return false;     // chôn thẻ "anh em" tới mai
+      if (sib && sib !== c.id && !learning && c.type !== 'gram' && !S.focus.type) return false;     // chôn thẻ "anh em" tới mai
       if (c.state === 2 && reviewed >= S.cfg.maxReviews) return false;
       return true;
     });
     // thẻ đến hạn thật trước; thẻ đang học chưa tới giờ chỉ lấy khi đã hết thẻ khác
-    const rank = (c) => (c.due > now ? 3 : c.state === 1 || c.state === 3 ? 0 : c.state === 2 ? 1 : 2);
+    const rank = (c) => (c.due > now && c.state !== 0 ? 3 : c.state === 1 || c.state === 3 ? 0 : c.state === 2 ? 1 : 2);
     ok.sort((a, b) => rank(a) - rank(b) || a.due - b.due);
     // tránh trùng từ trong cùng lượt: bỏ các thẻ khác của từ đã chọn
     return ok[0] || null;
@@ -272,16 +306,18 @@
     const now = Date.now();
     const done = await S.todayReviews();
     const seen = new Set(done.map((r) => r.entryId));
-    const due = await DB.db.cards.where('due').belowOrEqual(now + LEARN_AHEAD).toArray();
+    let due = (await DB.db.cards.where('due').belowOrEqual(now + LEARN_AHEAD).toArray()).filter(S.match);
+    if (S.focus.type) due = due.concat((await DB.db.cards.filter((c) => c.state === 0).toArray()).filter((x) => x.due > now + LEARN_AHEAD && S.match(x)).map((x) => Object.assign({}, x, { due: now })));
     const c = { learn: 0, review: 0, fresh: 0 };
     const ent = new Set();
     for (const x of due) {
       const learning = x.state === 1 || x.state === 3;
       if (!learning && x.due > now) continue;
       const g = x.type === 'gram';
-      if (!learning && !g && seen.has(x.entryId)) continue;
+      const free = g || !!S.focus.type;
+      if (!learning && !free && seen.has(x.entryId)) continue;
       if (learning) c.learn++;
-      else if (!g && ent.has(x.entryId)) continue;
+      else if (!free && ent.has(x.entryId)) continue;
       else { ent.add(x.entryId); x.state === 2 ? c.review++ : c.fresh++; }
     }
     c.review = Math.min(c.review, Math.max(0, S.cfg.maxReviews - done.filter((r) => r.state !== 0).length));

@@ -35,11 +35,34 @@
     $('#hcUndo').disabled = !SRS.canUndo();
   }
 
+  /* chọn phạm vi học và cách học */
+  async function focusUi() {
+    const f = await DB.getMeta('hocFocus', { src: '', type: '' });
+    SRS.focus = { src: f.src || '', type: f.type || '' };
+    const doms = Kho.domains ? Kho.domains() : [];
+    $('#hocSrc').innerHTML = `<option value="">Tất cả (theo Cài đặt)</option><option value="word">Từ vựng</option>
+      <option value="phrase">Cụm từ</option><option value="specialized">Chuyên ngành (tất cả)</option>
+      ${doms.map(([d]) => `<option value="dom:${esc(d)}">Chuyên ngành: ${esc(d)}</option>`).join('')}
+      <option value="gram">Ngữ pháp (câu đã đưa vào lịch)</option>`;
+    $('#hocType').innerHTML = `<option value="">Trộn các kiểu (theo lịch)</option>` +
+      SRS.TYPES.map((t) => `<option value="${t}">${esc(SRS.TYPE_NAME[t])}</option>`).join('');
+    $('#hocSrc').value = SRS.focus.src; $('#hocType').value = SRS.focus.type;
+    if ($('#hocSrc').value !== SRS.focus.src) { SRS.focus.src = ''; $('#hocSrc').value = ''; }
+  }
+  async function setFocus() {
+    SRS.focus = { src: $('#hocSrc').value, type: $('#hocType').value };
+    await DB.setMeta('hocFocus', SRS.focus);
+    H.skip = new Set(); H.card = null; H.phase = 'idle';
+    try { await SRS.fillNew(); } catch (e) { /* bỏ qua */ }
+    await H.next();
+  }
+
   H.render = async () => {
     if (!window.Kho || !Kho.data) { $('#hocCard').innerHTML = '<p class="empty">Đang mở kho…</p>'; return; }
     try {
       const cfg = (await DB.getMeta('settings', {})).srs;
       await SRS.setConfig(cfg);
+      if (!H.focusReady) { await focusUi(); H.focusReady = true; }
       await SRS.fillNew();
     } catch (e) {
       $('#hocCard').innerHTML = `<p class="empty">Lỗi: ${esc(e.message)}</p>`; return;
@@ -292,6 +315,8 @@
       }
     });
     view.addEventListener('submit', (ev) => { ev.preventDefault(); submit(); });
+    $('#hocSrc').addEventListener('change', setFocus);
+    $('#hocType').addEventListener('change', setFocus);
     document.addEventListener('keydown', (ev) => {
       if (location.hash !== '#hoc' || document.querySelector('.mask')) return;
       const typing = ev.target.tagName === 'INPUT';
