@@ -1,10 +1,10 @@
 /* Cho app mở được khi không có mạng (điện thoại, tàu xe…).
    Có mạng: luôn lấy bản mới nhất rồi cất vào bộ nhớ đệm. Mất mạng: dùng bản đã cất. */
-const CACHE = 'kho-tu-v8';
+const CACHE = 'kho-tu-v9';
 const CDN = ['cdn.jsdelivr.net'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './style.css', './manifest.json', './icon.svg'])));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './style.css', './manifest.json', './icon.svg', './apple-touch-icon.png', './icon-512.png'])));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
