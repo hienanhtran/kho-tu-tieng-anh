@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Noto+Sans:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
@@ -159,7 +159,8 @@
     <div class="panel">
       <h3 class="panel__title">Ôn tập</h3>
       <div class="cfg-grid">
-        <label class="field"><span class="field__lbl">Nghĩa mới mỗi ngày</span><input type="number" id="cfgNew" min="0" max="100"></label>
+        <label class="field"><span class="field__lbl">Nghĩa mới mỗi ngày</span><input type="number" id="cfgNew" min="0" max="500" placeholder="không giới hạn">
+          <span class="check"><input type="checkbox" id="cfgNewAll"> Không giới hạn</span></label>
         <label class="field"><span class="field__lbl">Tối đa lượt ôn mỗi ngày</span><input type="number" id="cfgMax" min="10" max="2000" step="10"></label>
         <label class="field"><span class="field__lbl">Mục tiêu nhớ</span>
           <select id="cfgRet"><option value="0.85">85% (ít thẻ hơn)</option><option value="0.9">90% (khuyên dùng)</option><option value="0.95">95% (nhiều thẻ hơn)</option></select></label>
@@ -259,12 +260,12 @@
 <script src="js/pron.js?v=1"></script>
 <script src="js/kho.js?v=5"></script>
 <script src="js/grammar.js?v=4"></script>
-<script src="js/srs.js?v=7"></script>
-<script src="js/hoc.js?v=5"></script>
+<script src="js/srs.js?v=9"></script>
+<script src="js/hoc.js?v=6"></script>
 <script src="js/ghi.js?v=1"></script>
 <script src="js/phatam.js?v=1"></script>
 <script src="js/sync.js?v=3"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/app.js?v=10"></script>
 <script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

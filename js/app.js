@@ -110,7 +110,7 @@
     const c = Object.assign({}, SRS.DEFAULTS, settings.srs);
     c.kinds = Object.assign({}, SRS.DEFAULTS.kinds, (settings.srs || {}).kinds);
     c.types = Object.assign({}, SRS.DEFAULTS.types, (settings.srs || {}).types);
-    $('#cfgNew').value = c.newPerDay; $('#cfgMax').value = c.maxReviews;
+    $('#cfgNew').value = c.newPerDay < 0 ? '' : c.newPerDay; $('#cfgNewAll').checked = c.newPerDay < 0; $('#cfgNew').disabled = c.newPerDay < 0; $('#cfgMax').value = c.maxReviews;
     $('#cfgRet').value = String(c.retention); $('#cfgOrder').value = c.order;
     $('#cfgAutoAudio').checked = c.autoAudio;
     $$('[data-kind]', $('#view-caidat')).forEach((x) => { x.checked = !!c.kinds[x.dataset.kind]; });
@@ -121,7 +121,7 @@
       $$('[data-kind]', $('#view-caidat')).forEach((x) => { kinds[x.dataset.kind] = x.checked; });
       $$('[data-type]', $('#view-caidat')).forEach((x) => { types[x.dataset.type] = x.checked; });
       if (!Object.values(types).some(Boolean)) { types.en_vi = true; $('[data-type="en_vi"]').checked = true; }
-      settings.srs = { newPerDay: n('#cfgNew', 0, 100, 10), maxReviews: n('#cfgMax', 10, 2000, 200),
+      settings.srs = { v: 2, newPerDay: $('#cfgNewAll').checked ? -1 : n('#cfgNew', 0, 500, 20), maxReviews: n('#cfgMax', 10, 2000, 200),
         retention: parseFloat($('#cfgRet').value), order: $('#cfgOrder').value, kinds, types,
         autoAudio: $('#cfgAutoAudio').checked };
       await DB.setMeta('settings', settings);
@@ -129,6 +129,7 @@
       U.status('#srsStatus', 'Đã lưu cài đặt ôn tập', 'ok');
     };
     $$('input, select', $('#cfgNew').closest('.panel')).forEach((x) => x.addEventListener('change', save));
+    $('#cfgNewAll').addEventListener('change', () => { $('#cfgNew').disabled = $('#cfgNewAll').checked; if (!$('#cfgNewAll').checked && !$('#cfgNew').value) $('#cfgNew').value = 20; });
   }
 
   // khoá bí mật (service_role / sb_secret_) không bao giờ được nằm trong app

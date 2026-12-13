@@ -75,6 +75,13 @@
   H.next = async () => {
     const c = await SRS.next(H.skip);
     H.card = c; H.verdict = null; H.given = '';
+    if (!c && SRS.cfg.newPerDay < 0 && !H.refilled) {
+      // không giới hạn từ mới: hết thẻ thì tự nạp đợt tiếp theo
+      H.refilled = true;
+      let n = 0; try { n = await SRS.fillNew(true); } catch (e) { /* bỏ qua */ }
+      if (n) { H.refilled = false; return H.next(); }
+    }
+    H.refilled = false;
     if (!c) { H.phase = 'idle'; await done(); await bar(); return; }
     if (c.type === 'gram') {
       const [, tid, i] = c.id.split(':');
@@ -246,7 +253,7 @@
       <div class="sec__t" style="margin-top:14px">Thẻ đến hạn 7 ngày tới</div>
       <div class="fc">${st.forecast.map((n, i) => `<div class="fc__col" title="${n} thẻ"><span class="fc__n">${n || ''}</span>
         <i style="height:${Math.round((n / max) * 70) + 2}px"></i><span class="fc__l">${lbl[i]}</span></div>`).join('')}</div>
-      <p class="hint">Mỗi ngày ${SRS.cfg.newPerDay} nghĩa mới, tối đa ${SRS.cfg.maxReviews} lượt ôn, mục tiêu nhớ ${Math.round(SRS.cfg.retention * 100)}%. Đổi trong Cài đặt.</p>`;
+      <p class="hint">${SRS.cfg.newPerDay < 0 ? 'Từ mới không giới hạn (học hết đợt này app tự nạp đợt sau)' : `Mỗi ngày ${SRS.cfg.newPerDay} nghĩa mới`}, tối đa ${SRS.cfg.maxReviews} lượt ôn, mục tiêu nhớ ${Math.round(SRS.cfg.retention * 100)}%. Đổi trong Cài đặt.</p>`;
   }
 
   /* ───────── từ Kho: học / bỏ một từ ───────── */

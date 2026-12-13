@@ -14,7 +14,7 @@
   const STAGGER = { en_vi: 0, vi_en: 1, listen: 2, cloze: 3, colloc: 4, family: 5 };
   const DAY = 864e5, LEARN_AHEAD = 20 * 6e4;
   const DEFAULTS = {
-    newPerDay: 10, maxReviews: 200, retention: 0.9, order: 'cefr',
+    newPerDay: -1, maxReviews: 200,   // newPerDay -1 = không giới hạn (nạp dần từng đợt khi học hết) retention: 0.9, order: 'cefr',
     kinds: { word: true, phrase: true, specialized: false },
     types: { en_vi: true, vi_en: true, listen: true, cloze: true, colloc: true, family: true },
     autoAudio: true,
@@ -27,6 +27,8 @@
     S.cfg = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), cfg || {});
     S.cfg.kinds = Object.assign({}, DEFAULTS.kinds, (cfg || {}).kinds);
     S.cfg.types = Object.assign({}, DEFAULTS.types, (cfg || {}).types);
+    // 12/2026: bạn muốn học không giới hạn; cài đặt cũ còn để mặc định 10 thì chuyển sang không giới hạn
+    if ((cfg || {}).newPerDay === 10 && !(cfg || {}).v) S.cfg.newPerDay = -1;
     S.sched = null;
   };
   S.scheduler = async () => {
@@ -259,8 +261,14 @@
   S.newToday = async () => { const d = await DB.getMeta('newDay', {}); return d.day === S.dayKey() ? d.n : 0; };
 
   // nạp thêm từ mới tới giới hạn trong ngày
-  S.fillNew = async () => {
-    let left = S.cfg.newPerDay - await S.newToday();
+  S.fillNew = async (force) => {
+    let left;
+    if (S.cfg.newPerDay < 0) {
+      // không giới hạn: chỉ nạp thêm một đợt 10 nghĩa khi thẻ mới đang chờ còn ít
+      const now = Date.now();
+      const waiting = (await DB.db.cards.where('due').belowOrEqual(now + LEARN_AHEAD).toArray()).filter((c) => c.state === 0 && S.match(c)).length;
+      left = waiting >= 5 && !force ? 0 : 10;
+    } else left = S.cfg.newPerDay - await S.newToday();
     if (left <= 0) return 0;
     const learned = new Set((await DB.db.cards.toArray()).map((c) => c.entryId));
     let added = 0;
@@ -378,9 +386,21 @@
     const mature = cards.filter((c) => c.state === 2 && c.fsrs && c.fsrs.stability >= 21).length;
     const start = S.dayStart();
     const fc = Array(7).fill(0);
+    // Hôm nay chỉ tính thẻ thật sự còn ôn được hôm nay. Mỗi từ chỉ ôn một thẻ mỗi ngày
+    // (các thẻ "anh em" khác của cùng từ, và từ đã ôn hôm nay, dời sang mai) nên chúng tính vào cột Mai.
+    const done = await S.todayReviews();
+    const seen = new Set(done.map((r) => r.entryId));
+    const today = new Set();
     for (const c of cards) {
-      const d = Math.floor((c.due - start) / DAY);
-      if (d < 7) fc[Math.max(0, d)]++;
+      let d = Math.max(0, Math.floor((c.due - start) / DAY));
+      if (d === 0) {
+        const learning = c.state === 1 || c.state === 3;
+        if (!learning && c.type !== 'gram') {
+          if (seen.has(c.entryId) || today.has(c.entryId)) d = 1;
+          else today.add(c.entryId);
+        }
+      }
+      if (d < 7) fc[d]++;
     }
     // chuỗi ngày học liên tiếp
     const all = await DB.db.reviews.orderBy('ts').reverse().limit(20000).toArray();
