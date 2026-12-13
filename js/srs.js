@@ -373,7 +373,7 @@
 
   // Ưu tiên phản xạ chủ động (Việt → Anh): khi đã thạo chiều Anh → Việt (khoảng ôn ≥ 3 ngày) thì thẻ Việt → Anh
   // của nghĩa đó được đưa vào học ngay (tạo mới nếu chưa có). Khi đã tự viết ra được từ (Việt → Anh đúng),
-  // thẻ Anh → Việt được lùi lịch theo, để thời gian ôn dồn vào chiều chủ động.
+  // thẻ Anh → Việt được lùi lịch theo (chỉ tính khi tự viết, không tính nghe), để thời gian ôn dồn vào chiều chủ động.
   const ACTIVE_AT = 3 * DAY;
   async function activeStep(card, next, grade, now, sch) {
     if (grade < 3 || String(card.entryId).startsWith('G:')) return;
@@ -391,7 +391,7 @@
         }
       }
     }
-    if (card.type === 'vi_en' || card.type === 'listen') {
+    if (card.type === 'vi_en') {
       const r = await DB.db.cards.get(card.senseId + ':en_vi');
       if (r && r.state === 2 && r.due < next.due) {
         const due = next.due, fsrs = Object.assign({}, r.fsrs, { dueAt: new Date(due) });
