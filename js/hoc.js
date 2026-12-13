@@ -175,13 +175,31 @@
         q = `<div class="qc__ex qc__ex--big">${esc(z.ex.en.slice(0, z.start))}<span class="qc__blank">${esc(hintOf(z.text))}</span>${esc(z.ex.en.slice(z.end))}</div>
           <div class="qc__en">${esc(s.vi || s.en)}</div>`;
       }
-      html = `${tag}${q}<form class="qc__form" id="qcForm"><input id="qcIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Gõ từ tiếng Anh">
-        <button class="btn btn--primary">Kiểm tra</button></form>`;
+      const mic = card.type === 'vi_en' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+      html = `${tag}${q}<form class="qc__form" id="qcForm"><input id="qcIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${mic ? 'Gõ hoặc bấm 🎤 nói từ tiếng Anh' : 'Gõ từ tiếng Anh'}">
+        ${mic ? '<button type="button" class="btn" id="qcMic" title="Nói từ tiếng Anh">🎤</button>' : ''}<button class="btn btn--primary">Kiểm tra</button></form>`;
       act('<button class="btn" data-giveup>Không nhớ</button>');
     }
     $('#hocCard').innerHTML = html;
     const inp = $('#qcIn');
     if (inp) setTimeout(() => inp.focus(), 30);
+    const micBtn = $('#qcMic');
+    if (micBtn) micBtn.onclick = () => {
+      // nói từ tiếng Anh: nhận giọng nói của trình duyệt, điền vào ô rồi kiểm tra
+      const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = new R(); rec.lang = 'en-US'; rec.maxAlternatives = 5; rec.interimResults = false;
+      micBtn.textContent = '● Đang nghe'; micBtn.disabled = true;
+      rec.onresult = (ev) => {
+        const alts = [...ev.results[0]].map((x) => x.transcript.trim());
+        const ans = SRS.answers(H.e.head);
+        const hit = alts.find((t) => SRS.check(t, ans) === 'ok') || alts[0] || '';
+        inp.value = hit.replace(/[.!?]$/, '');
+        $('#qcForm').requestSubmit();
+      };
+      rec.onend = () => { micBtn.textContent = '🎤'; micBtn.disabled = false; };
+      rec.onerror = (ev) => { micBtn.textContent = '🎤'; micBtn.disabled = false; if (ev.error === 'not-allowed') U.toast && U.toast('Hãy cho phép dùng micro'); };
+      rec.start();
+    };
   }
 
   async function back() {

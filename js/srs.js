@@ -330,7 +330,7 @@
       return true;
     });
     // thẻ đến hạn thật trước; thẻ đang học chưa tới giờ chỉ lấy khi đã hết thẻ khác
-    const rank = (c) => (c.due > now && c.state !== 0 ? 3 : c.state === 1 || c.state === 3 ? 0 : c.state === 2 ? 1 : 2);
+    const rank = (c) => (c.due > now && c.state !== 0 ? 3 : c.state === 1 || c.state === 3 ? 0 : c.state === 2 ? (c.type === 'en_vi' ? 1.5 : 1) : 2);
     // bộ hôm nay: thẻ mới xáo trộn (đổi mỗi ngày) để các kiểu thẻ và các từ xen kẽ nhau
     const mix = S.focus.src === 'today' && !S.focus.type, day = S.dayKey();
     const key = (c) => (mix && c.state === 0 ? hash(c.id + day) : c.due);
@@ -371,6 +371,35 @@
     return out;
   };
 
+  // Ưu tiên phản xạ chủ động (Việt → Anh): khi đã thạo chiều Anh → Việt (khoảng ôn ≥ 3 ngày) thì thẻ Việt → Anh
+  // của nghĩa đó được đưa vào học ngay (tạo mới nếu chưa có). Khi đã tự viết ra được từ (Việt → Anh đúng),
+  // thẻ Anh → Việt được lùi lịch theo, để thời gian ôn dồn vào chiều chủ động.
+  const ACTIVE_AT = 3 * DAY;
+  async function activeStep(card, next, grade, now, sch) {
+    if (grade < 3 || String(card.entryId).startsWith('G:')) return;
+    const t = now.getTime();
+    if (card.type === 'en_vi' && next.due - t >= ACTIVE_AT) {
+      const id = card.senseId + ':vi_en';
+      const v = await DB.db.cards.get(id);
+      if (v) {
+        if (v.state === 0 && v.due > t) { await DB.db.cards.put(Object.assign(v, { due: t, fsrs: sch.newCard({ now }) })); DB.mark('cards', id); }
+      } else {
+        const e = entOf(card.entryId), s = e && (e.senses || []).find((x) => x.id === card.senseId);
+        if (e && s && s.vi && S.typeable(e)) {
+          await DB.db.cards.put({ id, entryId: e.id, senseId: s.id, type: 'vi_en', due: t, state: 0, fsrs: sch.newCard({ now }), created: t });
+          DB.mark('cards', id);
+        }
+      }
+    }
+    if (card.type === 'vi_en' || card.type === 'listen') {
+      const r = await DB.db.cards.get(card.senseId + ':en_vi');
+      if (r && r.state === 2 && r.due < next.due) {
+        const due = next.due, fsrs = Object.assign({}, r.fsrs, { dueAt: new Date(due) });
+        await DB.db.cards.put(Object.assign(r, { due, fsrs })); DB.mark('cards', r.id);
+      }
+    }
+  }
+
   let lastUndo = null;
   S.answer = async (card, grade, ms) => {
     const sch = await S.scheduler();
@@ -384,6 +413,7 @@
     });
     await DB.db.cards.put(next);
     DB.mark('cards', card.id); DB.mark('review_log', uid);
+    try { await activeStep(card, next, grade, now, sch); } catch (e) { console.error(e); }
     lastUndo = { before: card, rid, uid };
     return next;
   };
