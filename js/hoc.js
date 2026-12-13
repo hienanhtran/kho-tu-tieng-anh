@@ -40,7 +40,10 @@
     const f = await DB.getMeta('hocFocus', { src: '', type: '' });
     SRS.focus = { src: f.src || '', type: f.type || '' };
     const doms = Kho.domains ? Kho.domains() : [];
-    $('#hocSrc').innerHTML = `<option value="">Tất cả (theo Cài đặt)</option><option value="word">Từ vựng</option>
+    const ti = await SRS.loadToday();
+    const tn = ti.claude + ti.weak + ti.look;
+    $('#hocSrc').innerHTML = `<option value="">Tất cả (theo Cài đặt)</option>
+      <option value="today">Bộ hôm nay (${tn} từ: hay sai, vừa tra, Claude chọn)</option><option value="word">Từ vựng</option>
       <option value="phrase">Cụm từ</option><option value="specialized">Chuyên ngành (tất cả)</option>
       ${doms.map(([d]) => `<option value="dom:${esc(d)}">Chuyên ngành: ${esc(d)}</option>`).join('')}
       <option value="gram">Ngữ pháp (câu đã đưa vào lịch)</option>`;
@@ -51,6 +54,7 @@
   }
   async function setFocus() {
     SRS.focus = { src: $('#hocSrc').value, type: $('#hocType').value };
+    if (SRS.focus.src === 'today') await SRS.loadToday();
     await DB.setMeta('hocFocus', SRS.focus);
     H.skip = new Set(); H.card = null; H.phase = 'idle';
     try { await SRS.fillNew(); } catch (e) { /* bỏ qua */ }

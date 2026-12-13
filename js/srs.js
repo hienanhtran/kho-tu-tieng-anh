@@ -143,6 +143,30 @@
   /* ───────── Học theo phạm vi / kiểu thẻ (chọn ở đầu trang Ôn tập) ───────── */
   // src: '' (theo Cài đặt) | word | phrase | specialized | dom:<chuyên ngành> | gram ; type: '' (trộn) | một kiểu thẻ
   S.focus = { src: '', type: '' };
+  // "Bộ hôm nay": từ Claude chọn mỗi sáng (data/bo-hom-nay.json) + từ bạn hay sai 14 ngày qua + từ vừa tra 7 ngày qua.
+  // Ở chế độ này mọi kiểu thẻ của từ được học ngay, trộn lẫn (không đợi lịch giãn).
+  S.today = new Set(); S.todayInfo = { claude: 0, weak: 0, look: 0, date: '' };
+  const eager = () => !!S.focus.type || S.focus.src === 'today';
+  S.loadToday = async () => {
+    const set = new Set(), info = { claude: 0, weak: 0, look: 0, date: '' };
+    const have = (id) => !!entOf(id);
+    try {
+      const r = await fetch('data/bo-hom-nay.json?t=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) { const j = await r.json(); info.date = j.date || ''; (j.ids || []).forEach((id) => { if (have(id) && !set.has(id)) { set.add(id); info.claude++; } }); }
+    } catch (e) { /* ngoại tuyến */ }
+    const since = Date.now() - 14 * DAY;
+    for (const r of await DB.db.reviews.where('ts').aboveOrEqual(since).toArray()) {
+      if (r.rating === 1 && have(r.entryId) && !set.has(r.entryId)) { set.add(r.entryId); info.weak++; }
+    }
+    const look = (await DB.getMeta('lookups', {})).items || {};
+    for (const [h, v] of Object.entries(look)) {
+      if (v.last < Date.now() - 7 * DAY || !window.Kho || !Kho.byHead) continue;
+      const e = Kho.byHead.get(U.fold ? U.fold(h) : h.toLowerCase());
+      if (e && have(e.id) && !e.ref && !set.has(e.id)) { set.add(e.id); info.look++; }
+    }
+    S.today = set; S.todayInfo = info;
+    return info;
+  };
   let entMap = null, entSrc = null;
   const entOf = (id) => {
     if (!window.Kho || !Kho.data) return null;
@@ -157,6 +181,7 @@
     src = src == null ? S.focus.src : src;
     if (!src) return true;
     if (!e) return false;
+    if (src === 'today') return S.today.has(e.id);
     if (src === 'word') return e.kind === 'word' || (e.kind === 'specialized' && single(e));
     if (src.startsWith('dom:')) return e.kind === 'specialized' && e.domain === src.slice(4);
     return e.kind === src;
@@ -269,6 +294,7 @@
       const waiting = (await DB.db.cards.where('due').belowOrEqual(now + LEARN_AHEAD).toArray()).filter((c) => c.state === 0 && S.match(c)).length;
       left = waiting >= 5 && !force ? 0 : 10;
     } else left = S.cfg.newPerDay - await S.newToday();
+    if (S.focus.src === 'today') left = Infinity;      // bộ hôm nay: đưa hết vào lịch
     if (left <= 0) return 0;
     const learned = new Set((await DB.db.cards.toArray()).map((c) => c.entryId));
     let added = 0;
@@ -293,19 +319,22 @@
     for (const r of done) seen.set(r.entryId, r.cardId);
     let cand = (await DB.db.cards.where('due').belowOrEqual(now + LEARN_AHEAD).toArray()).filter(S.match);
     // chọn riêng một kiểu thẻ: thẻ mới của kiểu đó được học ngay, không phải đợi lịch giãn
-    if (S.focus.type) cand = cand.concat((await DB.db.cards.filter((c) => c.state === 0).toArray()).filter((c) => c.due > now + LEARN_AHEAD && S.match(c)));
+    if (eager()) cand = cand.concat((await DB.db.cards.filter((c) => c.state === 0).toArray()).filter((c) => c.due > now + LEARN_AHEAD && S.match(c)));
     const ok = cand.filter((c) => {
       if (skip && skip.has(c.id)) return false;
       const learning = c.state === 1 || c.state === 3;
-      if (!learning && c.due > now && !(S.focus.type && c.state === 0)) return false;             // chỉ học trước thẻ đang trong bước học
+      if (!learning && c.due > now && !(eager() && c.state === 0)) return false;             // chỉ học trước thẻ đang trong bước học
       const sib = seen.get(c.entryId);
-      if (sib && sib !== c.id && !learning && c.type !== 'gram' && !S.focus.type) return false;     // chôn thẻ "anh em" tới mai
+      if (sib && sib !== c.id && !learning && c.type !== 'gram' && !eager()) return false;     // chôn thẻ "anh em" tới mai
       if (c.state === 2 && reviewed >= S.cfg.maxReviews) return false;
       return true;
     });
     // thẻ đến hạn thật trước; thẻ đang học chưa tới giờ chỉ lấy khi đã hết thẻ khác
     const rank = (c) => (c.due > now && c.state !== 0 ? 3 : c.state === 1 || c.state === 3 ? 0 : c.state === 2 ? 1 : 2);
-    ok.sort((a, b) => rank(a) - rank(b) || a.due - b.due);
+    // bộ hôm nay: thẻ mới xáo trộn (đổi mỗi ngày) để các kiểu thẻ và các từ xen kẽ nhau
+    const mix = S.focus.src === 'today' && !S.focus.type, day = S.dayKey();
+    const key = (c) => (mix && c.state === 0 ? hash(c.id + day) : c.due);
+    ok.sort((a, b) => rank(a) - rank(b) || key(a) - key(b));
     // tránh trùng từ trong cùng lượt: bỏ các thẻ khác của từ đã chọn
     return ok[0] || null;
   };
@@ -315,14 +344,14 @@
     const done = await S.todayReviews();
     const seen = new Set(done.map((r) => r.entryId));
     let due = (await DB.db.cards.where('due').belowOrEqual(now + LEARN_AHEAD).toArray()).filter(S.match);
-    if (S.focus.type) due = due.concat((await DB.db.cards.filter((c) => c.state === 0).toArray()).filter((x) => x.due > now + LEARN_AHEAD && S.match(x)).map((x) => Object.assign({}, x, { due: now })));
+    if (eager()) due = due.concat((await DB.db.cards.filter((c) => c.state === 0).toArray()).filter((x) => x.due > now + LEARN_AHEAD && S.match(x)).map((x) => Object.assign({}, x, { due: now })));
     const c = { learn: 0, review: 0, fresh: 0 };
     const ent = new Set();
     for (const x of due) {
       const learning = x.state === 1 || x.state === 3;
       if (!learning && x.due > now) continue;
       const g = x.type === 'gram';
-      const free = g || !!S.focus.type;
+      const free = g || !!eager();
       if (!learning && !free && seen.has(x.entryId)) continue;
       if (learning) c.learn++;
       else if (!free && ent.has(x.entryId)) continue;

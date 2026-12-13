@@ -5,7 +5,7 @@
    Xung đột: bản nào sửa sau (updated_at lớn hơn) thắng. */
 (function () {
   const TABLES = ['entries', 'cards', 'review_log', 'settings', 'inbox'];
-  const META_SYNCED = ['settings', 'gprog', 'newDay'];
+  const META_SYNCED = ['settings', 'gprog', 'newDay', 'lookups'];
   const CFG_KEY = 'kho-sb-config';
   const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
   // Điền sẵn dự án của bạn ở đây (khoá anon được phép công khai: dữ liệu đã khoá theo tài khoản).

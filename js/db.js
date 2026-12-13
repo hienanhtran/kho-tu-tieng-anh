@@ -25,10 +25,29 @@
     const r = await db.meta.get(key);
     return r ? r.value : def;
   };
-  const SYNCED_META = ['settings', 'gprog', 'newDay'];
+  const SYNCED_META = ['settings', 'gprog', 'newDay', 'lookups'];
   DB.setMeta = async (key, value) => {
     await db.meta.put({ key, value });
     if (window.Sync && SYNCED_META.includes(key)) Sync.mark('settings', key);
+  };
+  // ghi lại từ bạn tra trong Kho (mở mục, hoặc gõ tìm), để Claude dựa vào khi chọn từ mỗi sáng. Giữ 400 từ gần nhất.
+  let lookT = null, lookQ = {};
+  DB.logLookup = (head, found) => {
+    head = String(head || '').trim().slice(0, 80);
+    if (head.length < 2) return;
+    lookQ[head.toLowerCase()] = { h: head, found: found !== false };
+    clearTimeout(lookT);
+    lookT = setTimeout(async () => {
+      const q = lookQ; lookQ = {};
+      const m = await DB.getMeta('lookups', { items: {} });
+      const items = m.items || {}, now = Date.now();
+      for (const [k, v] of Object.entries(q)) {
+        const o = items[k] || { n: 0 };
+        items[k] = { h: v.h, n: o.n + 1, last: now, found: v.found };
+      }
+      const keep = Object.entries(items).sort((a, b) => b[1].last - a[1].last).slice(0, 400);
+      await DB.setMeta('lookups', { items: Object.fromEntries(keep) });
+    }, 1500);
   };
   const mark = (t, ids, del) => (window.Sync ? Sync.mark(t, ids, del) : null);
   DB.mark = mark;

@@ -210,6 +210,7 @@
 
   Kho.openEntry = (e) => {
     if (e.text !== undefined && e.head === undefined) return openSentence(e);
+    if (DB.logLookup) DB.logLookup(e.head, true);
     const tags = [];
     (e.pos || []).forEach((p) => tags.push(`<span class="tag tag--pos">${esc(POS_NAME[p] || p)}</span>`));
     if (e.cefr) tags.push(`<span class="tag ${e.cefr_est ? 'tag--est' : 'tag--cefr'}">${esc(e.cefr)}${e.cefr_est ? ' (ước tính)' : ''}</span>`);
@@ -320,6 +321,11 @@
       Kho.render();
     });
     $('#q').addEventListener('input', U.debounce((ev) => { Kho.state.q = ev.target.value; Kho.render(); }, 160));
+    // ghi từ đã gõ tìm (khi dừng gõ 2,5 giây): có trong kho hay chưa
+    $('#q').addEventListener('input', U.debounce((ev) => {
+      const q = ev.target.value.trim();
+      if (q.length >= 3 && /^[a-z][a-z' -]*$/i.test(q) && DB.logLookup) DB.logLookup(q, Kho.byHead.has(U.fold(q)));
+    }, 2500));
     $('#groupBy').addEventListener('change', (ev) => { Kho.state.groupBy = ev.target.value; Kho.render(); });
     filterSel.addEventListener('change', (ev) => { Kho.state.filter = ev.target.value; Kho.render(); });
     // lọc theo chuyên ngành (chỉ hiện ở tab Chuyên ngành)
