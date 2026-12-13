@@ -1,1 +1,1 @@
-window.SEED_REV = 5;
+window.SEED_REV = 6;
