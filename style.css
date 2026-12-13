@@ -115,7 +115,7 @@ select,input[type=text],input[type=search],input[type=number]{
 
 /* ── Thanh công cụ Kho ── */
 .toolbar{display:flex; flex-wrap:wrap; gap:10px 14px; align-items:flex-end; margin-bottom:10px}
-.seg{display:inline-flex; background:var(--glass); border:1px solid var(--line); border-radius:14px; padding:3px; gap:2px; flex-wrap:wrap}
+.seg{display:inline-flex; background:var(--glass); border:1px solid var(--line); border-radius:14px; padding:3px; gap:2px; flex-wrap:nowrap; max-width:100%}
 .seg__btn{border:0; background:transparent; padding:7px 13px; border-radius:11px; cursor:pointer; font-weight:600; color:var(--muted); font-size:13px}
 .seg__btn.is-on{background:#fff; color:var(--accent-ink); box-shadow:0 2px 8px rgba(50,90,150,.12)}
 .search{position:relative; flex:1 1 240px; display:flex}
@@ -340,3 +340,12 @@ kbd{font-family:inherit; font-size:11px; opacity:.7; margin-left:6px}
 .pa__fb{text-align:center; display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap}
 .gsrs{margin:2px 0 10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap}
 @media (max-width:600px){ .pa__grid{grid-template-columns:1fr} }
+
+.tag--spec{background:var(--gold-soft); color:#8a6410}
+/* điện thoại: không phóng to khi chạm ô nhập (iOS phóng to nếu chữ < 16px), không cuộn ngang */
+html,body{overflow-x:hidden; max-width:100%; touch-action:manipulation}
+@media (max-width:600px){
+  input,select,textarea{font-size:16px !important}
+  .seg{display:flex; width:100%}
+  .seg__btn{flex:1 1 auto; padding:7px 6px; font-size:12.5px; white-space:nowrap}
+}

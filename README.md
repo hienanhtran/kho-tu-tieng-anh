@@ -12,7 +12,7 @@ App học từ vựng tiếng Anh cá nhân: kho tra cứu, ngữ pháp và ôn 
 
 | Tab | Dùng để |
 |---|---|
-| **Kho từ** | Tra khoảng 6.000 từ, cụm từ, thuật ngữ (có hơn 500 thuật ngữ ngành AI) và câu mẫu. Bấm 🔊 để nghe. Mở một từ để xem đủ nghĩa, ví dụ, sửa nội dung, hoặc bấm **Học từ này** để đưa vào lịch ôn. |
+| **Kho từ** | Tab Từ vựng chứa mọi từ đơn, gồm cả thuật ngữ chuyên ngành (có nhãn "chuyên ngành"); tab Chuyên ngành để lọc riêng. Tra khoảng 6.000 từ, cụm từ, thuật ngữ (có hơn 500 thuật ngữ ngành AI) và câu mẫu. Bấm 🔊 để nghe. Mở một từ để xem đủ nghĩa, ví dụ, sửa nội dung, hoặc bấm **Học từ này** để đưa vào lịch ôn. |
 | **Ôn tập** | Ôn thẻ đến hạn và học từ mới mỗi ngày. 6 kiểu thẻ: Từ → Nghĩa, Nghĩa → Gõ từ, Nghe → Gõ từ, Điền vào câu, Điền cụm đi kèm (giới từ / collocation), Đổi dạng từ (word family). Chấm bằng 4 nút Lại / Khó / Tốt / Dễ; app tính ngày ôn tiếp theo. |
 | **Ghi từ** | Ghi lại từ hoặc cụm từ gặp mà chưa hiểu, kèm câu gặp nó. App cho xem trước nghĩa tiếng Anh. Từ được đồng bộ lên Supabase; khi bạn nhắn Claude "xử lý hộp từ mới", Claude đọc, phân tích, chọn word family, cụm động từ và câu cần học rồi thêm vào kho. |
 | **Ngữ pháp** | 59 chủ điểm có giải thích và bài luyện nhanh. Mỗi chủ điểm có nút **Đưa vào lịch ôn** để các câu luyện thành thẻ ôn (3 câu mới mỗi ngày). |

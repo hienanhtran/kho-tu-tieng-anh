@@ -47,6 +47,18 @@
       specialized: entries.filter((e) => e.kind === 'specialized').concat(ref),
       sentence: sentences,
     };
+    // Tab Từ vựng là kho chính: mọi từ đơn, gồm cả thuật ngữ chuyên ngành một chữ (có nhãn "chuyên ngành").
+    // Tab Chuyên ngành là tập con để lọc riêng.
+    const specByHead = new Map();
+    for (const e of Kho.data.specialized) if (!e.ref) specByHead.set(e._h || fold(e.head), e);
+    const wordHeads = new Set();
+    for (const e of Kho.data.word) {
+      const sp = specByHead.get(e._h || fold(e.head));
+      e._spec = sp ? (sp.domain || sp.category || 'chuyên ngành') : null;
+      wordHeads.add(e._h || fold(e.head));
+    }
+    Kho.wordAll = Kho.data.word.concat(Kho.data.specialized.filter((e) => !e.ref && !/\s/.test(String(e.head).trim()) && !wordHeads.has(e._h || fold(e.head))))
+      .sort((a, b) => (a._h || '').localeCompare(b._h || ''));
     Kho.shown = {};
     // IPA đã tải trước đây: dán vào các mục còn thiếu (không cần mạng)
     if (window.Pron) { await Pron.loadCache(); await Pron.applyCached(entries); }
@@ -90,9 +102,10 @@
     return keys.sort((a, b) => groups[b].length - groups[a].length || a.localeCompare(b, 'vi'));
   }
 
+  const listOf = (k) => (k === 'word' && Kho.wordAll ? Kho.wordAll : Kho.data[k] || []);
   function filtered() {
     const { kind, q, filter } = Kho.state;
-    let list = Kho.data[kind] || [];
+    let list = listOf(kind);
     if (kind !== 'sentence' && filter) {
       list = list.filter((e) => filter === 'complete' ? hasMeaning(e)
         : filter === 'missing' ? !hasMeaning(e)
@@ -124,6 +137,7 @@
     if (e.cefr) tags.push(`<span class="tag ${e.cefr_est ? 'tag--est' : 'tag--cefr'}" title="${e.cefr_est ? 'Ước tính theo tần suất' : 'Mức CEFR'}">${esc(e.cefr)}</span>`);
     if ((e.senses || []).length > 1) tags.push(`<span class="tag">${e.senses.length} nghĩa</span>`);
     if (e.ref) tags.push('<span class="tag tag--pos">tra cứu</span>');
+    if (kind === 'word' && (e.kind === 'specialized' || e._spec)) tags.push(`<span class="tag tag--spec" title="${esc(e.domain || e._spec || '')}">chuyên ngành</span>`);
     if (!vi) tags.push('<span class="tag tag--warn">thiếu nghĩa</span>');
     return `<div class="wcard" data-id="${esc(e.id)}">
       <button class="wcard__spk" data-word="${esc(e.head)}" title="Nghe">🔊</button>
@@ -137,7 +151,7 @@
     if (!Kho.data) return;
     const { kind, groupBy, q } = Kho.state;
     const list = filtered();
-    const total = (Kho.data[kind] || []).length;
+    const total = listOf(kind).length;
     $('#khoMeta').textContent = q || Kho.state.filter
       ? `${U.fmt(list.length)} / ${U.fmt(total)} ${KIND_LABEL[kind]}`
       : `${U.fmt(total)} ${KIND_LABEL[kind]}`;
@@ -146,7 +160,7 @@
       // gợi ý tab khác có kết quả, ví dụ tìm "churn" ở Từ vựng thì báo có ở Chuyên ngành
       const fq = fold(q.trim());
       const other = fq ? Object.keys(Kho.data).filter((k) => k !== kind)
-        .map((k) => [k, Kho.data[k].filter((e) => e._s.includes(fq)).length]).filter(([, n]) => n) : [];
+        .map((k) => [k, listOf(k).filter((e) => e._s.includes(fq)).length]).filter(([, n]) => n) : [];
       root.innerHTML = `<div class="empty">Không tìm thấy ${KIND_LABEL[kind]} nào${q ? ` cho "${esc(q)}"` : ''}.` +
         (other.length ? `<div class="row" style="justify-content:center;margin-top:10px">${other.map(([k, n]) =>
           `<button class="btn" data-goto="${k}">Có ${U.fmt(n)} ${KIND_LABEL[k]} ở tab ${TAB_NAME[k]}</button>`).join('')}</div>` : '') +
