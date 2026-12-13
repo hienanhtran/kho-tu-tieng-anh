@@ -17,6 +17,7 @@
     reviews: '++id, cardId, ts, uid',
     outbox: 'k, t',                                     // hàng chờ gửi lên mạng
   });
+  db.version(4).stores({ inbox: 'id, ts' });           // hộp từ mới bạn ghi lại (đồng bộ lên Supabase)
 
   const DB = { db };
 
@@ -57,14 +58,25 @@
       await db.meta.put({ key: 'seededAt', value: new Date().toISOString() });
     });
     window.SEED = null;   // giải phóng bộ nhớ, dữ liệu đã nằm trong IndexedDB
+    await DB.pruneCards();
     return { entries: S.entries.length, kept: keep.size };
+  };
+
+  // Bỏ thẻ ôn của mục / nghĩa không còn trong kho (mục bị xoá hoặc nghĩa đổi sau khi cập nhật dữ liệu).
+  DB.pruneCards = async () => {
+    const senses = new Set();
+    await db.entries.each((e) => (e.senses || []).forEach((x) => senses.add(x.id)));
+    const gone = (await db.cards.toArray()).filter((c) => c.type !== 'gram' && !senses.has(c.senseId)).map((c) => c.id);
+    if (gone.length) { await db.cards.bulkDelete(gone); mark('cards', gone, true); }
+    return gone.length;
   };
 
   DB.ensureSeeded = async (onStep) => {
     const v = await DB.getMeta('seedVersion');
-    if (v) return false;
+    // data/seed-rev.js cho biết bản dữ liệu mới nhất; có bản mới thì tự nạp lại (giữ mục bạn đã sửa)
+    if (v && !(window.SEED_REV > v)) return false;
     await DB.seed(onStep);
-    return true;
+    return v ? 'update' : true;
   };
 
   DB.counts = async () => ({

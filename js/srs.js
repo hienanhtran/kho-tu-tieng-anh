@@ -8,14 +8,15 @@
    Ngày học tính từ 4 giờ sáng (giống Anki). */
 (function () {
   const { fold } = U;
-  const TYPES = ['en_vi', 'vi_en', 'listen', 'cloze'];
-  const TYPE_NAME = { en_vi: 'Từ → Nghĩa', vi_en: 'Nghĩa → Gõ từ', listen: 'Nghe → Gõ từ', cloze: 'Điền vào câu' };
-  const STAGGER = { en_vi: 0, vi_en: 1, listen: 2, cloze: 3 };
+  const TYPES = ['en_vi', 'vi_en', 'listen', 'cloze', 'colloc', 'family'];
+  const TYPE_NAME = { en_vi: 'Từ → Nghĩa', vi_en: 'Nghĩa → Gõ từ', listen: 'Nghe → Gõ từ', cloze: 'Điền vào câu',
+    colloc: 'Điền cụm đi kèm', family: 'Đổi dạng từ', gram: 'Ngữ pháp' };
+  const STAGGER = { en_vi: 0, vi_en: 1, listen: 2, cloze: 3, colloc: 4, family: 5 };
   const DAY = 864e5, LEARN_AHEAD = 20 * 6e4;
   const DEFAULTS = {
     newPerDay: 10, maxReviews: 200, retention: 0.9, order: 'cefr',
     kinds: { word: true, phrase: true, specialized: false },
-    types: { en_vi: true, vi_en: true, listen: true, cloze: true },
+    types: { en_vi: true, vi_en: true, listen: true, cloze: true, colloc: true, family: true },
     autoAudio: true,
   };
 
@@ -103,6 +104,40 @@
     return null;
   };
 
+  // Điền cụm đi kèm: lấy một collocation có chứa từ, che giới từ / từ đi kèm. "avid for something" → "avid ___ something"
+  const PREP = new Set('about above across after against along among around at before behind below beneath beside between beyond by down during for from in inside into like near of off on onto out over past since through throughout to toward towards under until up upon with within without'.split(' '));
+  const SKIP = new Set('a an the sb sth someone something somebody one one\'s oneself your his her their my our its be is are was were do does did doing have has had having being getting to'.split(' '));
+  S.collocFor = (e) => {
+    const h = S.answers(e.head)[0];
+    if (!h) return null;
+    const hw = h.split(' ');
+    for (const c of e.collocations || []) {
+      const pat = String(c.pattern || '').split(/\s+[–—-]\s+/)[0].replace(/[()]/g, '').trim();
+      if (!pat || pat.length > 60) continue;
+      const toks = pat.split(/\s+/);
+      if (toks.length < 2 || toks.length > 7) continue;
+      const low = toks.map((t) => fold(t).replace(/[^a-z'-]/g, ''));
+      if (!low.some((t) => hw.some((w) => w.length >= 3 && t.startsWith(w.slice(0, Math.max(3, w.length - 2)))))) continue;
+      const isHead = (t) => hw.some((w) => w.length >= 3 && t.startsWith(w.slice(0, Math.max(3, w.length - 2))));
+      let i = low.findIndex((t) => PREP.has(t) && !isHead(t));
+      if (i < 0) i = low.findIndex((t) => t.length >= 3 && !SKIP.has(t) && !isHead(t) && !t.includes('/'));
+      if (i < 0) continue;
+      return { pattern: pat, i, answer: low[i], vi: c.vi || '', ex: c.ex || '' };
+    }
+    return null;
+  };
+  // Đổi dạng từ: lấy một dạng khác trong word family. "Danh từ của abort?" → abortion
+  const POS_VI = { n: 'Danh từ', v: 'Động từ', adj: 'Tính từ', a: 'Tính từ', adv: 'Trạng từ' };
+  S.familyFor = (e) => {
+    const h = S.norm(e.head);
+    for (const f of e.family || []) {
+      const w = S.norm(f.w || ''), pos = String(f.pos || '').split(/[ ,/]/)[0].replace('.', '');
+      if (!w || w === h || w.includes(' ') || !POS_VI[pos] || w.length > 25) continue;
+      return { w: f.w.trim(), pos, posVi: POS_VI[pos], vi: f.vi || '' };
+    }
+    return null;
+  };
+
   /* ───────── chọn từ mới ───────── */
   const CEFR = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
   const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -138,6 +173,8 @@
     if (t.vi_en && S.typeable(e) && s.vi) out.push('vi_en');
     if (t.listen && idx === 0 && S.typeable(e) && e.kind !== 'specialized') out.push('listen');
     if (t.cloze && S.clozeFor(e, s)) out.push('cloze');
+    if (t.colloc && idx === 0 && S.collocFor(e)) out.push('colloc');
+    if (t.family && idx === 0 && S.familyFor(e)) out.push('family');
     if (!out.length) out.push('en_vi');
     return out;
   }
@@ -164,6 +201,27 @@
     const key = S.dayKey(now);
     await DB.setMeta('newDay', { day: key, n: (d.day === key ? d.n : 0) + n });
     return n;
+  };
+
+  /* ───────── Luyện nhanh ngữ pháp trong lịch ôn (bật theo từng chủ điểm) ───────── */
+  // mỗi câu bài tập là một thẻ; câu mới được rải 3 câu / ngày để không dồn
+  S.addGrammar = async (t, now) => {
+    now = now || Date.now();
+    const sch = await S.scheduler();
+    const have = new Set(await DB.db.cards.where('entryId').equals('G:' + t.id).primaryKeys());
+    const rows = [];
+    (t.practice || []).forEach((p, i) => {
+      const id = `G:${t.id}:${i}`;
+      if (have.has(id)) return;
+      const due = now + Math.floor(rows.length / 3) * DAY;
+      rows.push({ id, entryId: 'G:' + t.id, senseId: id, type: 'gram', due, state: 0, fsrs: sch.newCard({ now: new Date(due) }), created: now });
+    });
+    if (rows.length) { await DB.db.cards.bulkPut(rows); DB.mark('cards', rows.map((r) => r.id)); }
+    return rows.length;
+  };
+  S.removeGrammar = async (tid) => {
+    const ids = await DB.db.cards.where('entryId').equals('G:' + tid).primaryKeys();
+    await DB.db.cards.bulkDelete(ids); DB.mark('cards', ids, true);
   };
 
   S.newToday = async () => { const d = await DB.getMeta('newDay', {}); return d.day === S.dayKey() ? d.n : 0; };
@@ -199,7 +257,7 @@
       const learning = c.state === 1 || c.state === 3;
       if (!learning && c.due > now) return false;             // chỉ học trước thẻ đang trong bước học
       const sib = seen.get(c.entryId);
-      if (sib && sib !== c.id && !learning) return false;     // chôn thẻ "anh em" tới mai
+      if (sib && sib !== c.id && !learning && c.type !== 'gram') return false;     // chôn thẻ "anh em" tới mai
       if (c.state === 2 && reviewed >= S.cfg.maxReviews) return false;
       return true;
     });
@@ -220,9 +278,10 @@
     for (const x of due) {
       const learning = x.state === 1 || x.state === 3;
       if (!learning && x.due > now) continue;
-      if (!learning && seen.has(x.entryId)) continue;
+      const g = x.type === 'gram';
+      if (!learning && !g && seen.has(x.entryId)) continue;
       if (learning) c.learn++;
-      else if (ent.has(x.entryId)) continue;
+      else if (!g && ent.has(x.entryId)) continue;
       else { ent.add(x.entryId); x.state === 2 ? c.review++ : c.fresh++; }
     }
     c.review = Math.min(c.review, Math.max(0, S.cfg.maxReviews - done.filter((r) => r.state !== 0).length));
@@ -277,8 +336,9 @@
   /* ───────── thống kê ───────── */
   S.stats = async () => {
     const cards = await DB.db.cards.toArray();
-    const senses = new Set(cards.map((c) => c.senseId)).size;
-    const entries = new Set(cards.map((c) => c.entryId)).size;
+    const words = cards.filter((c) => c.type !== 'gram');
+    const senses = new Set(words.map((c) => c.senseId)).size;
+    const entries = new Set(words.map((c) => c.entryId)).size;
     const mature = cards.filter((c) => c.state === 2 && c.fsrs && c.fsrs.stability >= 21).length;
     const start = S.dayStart();
     const fc = Array(7).fill(0);

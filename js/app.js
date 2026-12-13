@@ -2,10 +2,12 @@
 (function () {
   const { $, $$, esc } = U;
   const VIEWS = [
-    { id: 'kho', label: 'Kho từ', ico: '📚' },
-    { id: 'hoc', label: 'Ôn tập', ico: '🧠' },
-    { id: 'nguphap', label: 'Ngữ pháp', ico: '📐' },
-    { id: 'caidat', label: 'Cài đặt', ico: '⚙️' },
+    { id: 'kho', label: 'Kho từ' },
+    { id: 'hoc', label: 'Ôn tập' },
+    { id: 'ghi', label: 'Ghi từ' },
+    { id: 'nguphap', label: 'Ngữ pháp' },
+    { id: 'phatam', label: 'Phát âm' },
+    { id: 'caidat', label: 'Cài đặt' },
   ];
   const DEFAULT_SETTINGS = { accent: 'en-GB', pronAuto: true, srs: {} };
   let settings = Object.assign({}, DEFAULT_SETTINGS);
@@ -15,7 +17,7 @@
     $('#navTop').innerHTML = VIEWS.map((v) =>
       `<button class="navbtn" data-view="${v.id}">${v.label}</button>`).join('');
     $('#navBottom').innerHTML = VIEWS.map((v) =>
-      `<button class="navbtn" data-view="${v.id}"><span class="navbtn__ico">${v.ico}</span>${v.label}</button>`).join('');
+      `<button class="navbtn" data-view="${v.id}">${v.label}</button>`).join('');
     document.addEventListener('click', (ev) => {
       const b = ev.target.closest('.navbtn[data-view]');
       if (b) location.hash = b.dataset.view;
@@ -30,6 +32,8 @@
     window.scrollTo(0, 0);
     if (v === 'hoc') renderHoc();
     if (v === 'nguphap') renderGrammar();
+    if (v === 'ghi') Ghi.render();
+    if (v === 'phatam') PhatAm.render();
     if (v === 'caidat') renderData();
   }
 
@@ -234,13 +238,16 @@
       Kho.init();
       Gram.init();
       Hoc.init();
+      Ghi.init();
+      PhatAm.init();
       await SRS.setConfig(settings.srs);
       $('#khoMeta').textContent = 'Đang mở kho…';
-      const first = await DB.ensureSeeded((m) => { $('#khoMeta').textContent = m + ' (chỉ lần đầu)'; });
+      const first = await DB.ensureSeeded((m) => { $('#khoMeta').textContent = m; });
       await Kho.load();
       Kho.render();
       updatePill();
-      if (first) U.toast('Đã nạp kho từ vào máy');
+      if (first === 'update') U.toast('Đã cập nhật kho từ lên bản mới');
+      else if (first) U.toast('Đã nạp kho từ vào máy');
       show();
       if (settings.pronAuto) setTimeout(() => runPron(false), 4000);
       Sync.init();

@@ -4,7 +4,7 @@
    khi mở app, khi có mạng lại và mỗi phút một lần. Mất mạng thì hàng chờ cứ nằm đó, có mạng sẽ gửi tiếp.
    Xung đột: bản nào sửa sau (updated_at lớn hơn) thắng. */
 (function () {
-  const TABLES = ['entries', 'cards', 'review_log', 'settings'];
+  const TABLES = ['entries', 'cards', 'review_log', 'settings', 'inbox'];
   const META_SYNCED = ['settings', 'gprog', 'newDay'];
   const CFG_KEY = 'kho-sb-config';
   const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
@@ -106,6 +106,7 @@
     for (const r of noUid) r.uid = crypto.randomUUID();
     if (noUid.length) await db().reviews.bulkPut(noUid);
     revs.forEach((r) => add('review_log', r.uid, r.ts));
+    (await db().inbox.toArray()).forEach((x) => add('inbox', x.id, x.ts));
     META_SYNCED.forEach((k) => add('settings', k, 0));
     await db().outbox.bulkPut(rows);
   }
@@ -117,6 +118,7 @@
     if (t === 'cards') return (await db().cards.get(id)) || null;
     if (t === 'review_log') { const r = await db().reviews.where('uid').equals(id).first(); if (!r) return null; const o = Object.assign({}, r); delete o.id; return o; }
     if (t === 'settings') { const m = await db().meta.get(id); return m ? { value: m.value } : null; }
+    if (t === 'inbox') return (await db().inbox.get(id)) || null;
     return null;
   }
   const revive = (c) => {
@@ -144,7 +146,13 @@
       if (row.deleted) return db().meta.delete(row.id);
       return db().meta.put({ key: row.id, value: d.value });
     }
+    if (t === 'inbox') {
+      if (row.deleted) return db().inbox.delete(row.id);
+      return db().inbox.put(Object.assign({}, d, { id: row.id }));
+    }
   }
+
+  const missing = (e) => e && (e.code === 'PGRST205' || e.code === '42P01' || /does not exist|schema cache/i.test(e.message || ''));
 
   /* ───────── đồng bộ ───────── */
   Y.sync = async (quiet) => {
@@ -161,12 +169,14 @@
       }
       // 1) kéo thay đổi từ máy khác
       const since = await DB.getMeta('syncPull', {});
+      const skip = new Set();
       const pend = new Map((await db().outbox.toArray()).map((o) => [o.k, o]));
       for (const t of TABLES) {
         let mark = since[t] || '1970-01-01T00:00:00Z';
         for (;;) {
           const { data, error } = await sb.from(t).select('id,data,deleted,updated_at,server_ts')
             .gt('server_ts', mark).order('server_ts').limit(1000);
+          if (error && missing(error)) { skip.add(t); break; }   // bảng chưa tạo trên Supabase: bỏ qua, giữ hàng chờ
           if (error) throw error;
           for (const row of data) {
             const p = pend.get(t + '|' + row.id);
@@ -184,6 +194,7 @@
       // 2) đẩy hàng chờ lên
       const box = await db().outbox.toArray();
       for (const t of TABLES) {
+        if (skip.has(t)) continue;
         const items = box.filter((o) => o.t === t);
         for (let i = 0; i < items.length; i += 400) {
           const chunk = items.slice(i, i + 400);
@@ -204,6 +215,7 @@
       if (pulled) {
         if (window.Kho) { await Kho.load(); Kho.render(); }
         if (window.Hoc) { Hoc.reset(); if (location.hash === '#hoc') Hoc.render(); }
+        if (window.Ghi && location.hash === '#ghi') Ghi.render();
         const s = await DB.getMeta('settings', null);
         if (s && window.SRS) SRS.setConfig(s.srs);
         window.dispatchEvent(new Event('kho-synced'));

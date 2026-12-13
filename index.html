@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Noto+Sans:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -174,6 +174,8 @@
         <label class="check"><input type="checkbox" data-type="vi_en"> Nghĩa → Gõ từ</label>
         <label class="check"><input type="checkbox" data-type="listen"> Nghe → Gõ từ</label>
         <label class="check"><input type="checkbox" data-type="cloze"> Điền vào câu</label>
+        <label class="check"><input type="checkbox" data-type="colloc"> Điền cụm đi kèm</label>
+        <label class="check"><input type="checkbox" data-type="family"> Đổi dạng từ</label>
       </div>
       <label class="check"><input type="checkbox" id="cfgAutoAudio"> Tự đọc từ khi hiện thẻ</label>
       <p class="hint">Mỗi nghĩa của một từ là một đơn vị học. Thẻ của cùng một nghĩa được giãn ra vài ngày, và mỗi ngày chỉ ôn một thẻ của một từ. Lịch ôn dùng thuật toán FSRS. Thay đổi kiểu thẻ chỉ áp dụng cho từ mới. Bạn có thể thêm hay bỏ từng từ ngay trong Kho từ.</p>
@@ -211,6 +213,33 @@
     <p class="foot">Kho từ tiếng Anh · bước 6 (đồng bộ Supabase). Dữ liệu nằm trong trình duyệt của máy này và được đồng bộ lên Supabase khi bạn đăng nhập.</p>
   </section>
 
+  <!-- ══════════ GHI TỪ MỚI ══════════ -->
+  <section class="view" id="view-phatam">
+    <div class="pa" id="paBox"></div>
+  </section>
+
+  <section class="view" id="view-ghi">
+    <div class="panel">
+      <h3 class="panel__title">Ghi từ chưa hiểu</h3>
+      <p class="hint">Gặp từ hay cụm từ lạ khi đọc, nghe hay làm việc thì ghi vào đây. Claude sẽ phân tích nghĩa, chọn word family,
+        cụm động từ và câu ví dụ cần học, rồi đưa vào kho ở lần cập nhật sau. Danh sách được đồng bộ khi bạn đăng nhập.</p>
+      <form id="ghiForm" class="ghi__form" autocomplete="off">
+        <label class="field field--block"><span class="field__lbl">Từ / cụm từ</span>
+          <input id="ghiWord" required placeholder="ví dụ: take something for granted" autocapitalize="off" spellcheck="false"></label>
+        <div id="ghiPrev"></div>
+        <label class="field field--block"><span class="field__lbl">Câu bạn gặp (không bắt buộc)</span>
+          <textarea id="ghiCtx" rows="2" placeholder="Dán câu có chứa từ đó để Claude hiểu đúng nghĩa"></textarea></label>
+        <label class="field field--block"><span class="field__lbl">Ghi chú (không bắt buộc)</span>
+          <input id="ghiNote" placeholder="ví dụ: gặp trong email của sếp, bài báo về AI…"></label>
+        <div class="row"><button class="btn btn--primary">Lưu vào hộp</button></div>
+      </form>
+    </div>
+    <div class="panel">
+      <h3 class="panel__title">Hộp từ mới <small id="ghiCount" class="hint"></small></h3>
+      <div id="ghiList"></div>
+    </div>
+  </section>
+
 </main>
 
 <nav class="nav nav--bottom" id="navBottom"></nav>
@@ -219,16 +248,19 @@
 
 <script src="https://cdn.jsdelivr.net/npm/dexie@4.4.2/dist/dexie.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/ts-fsrs@6.0.1/dist/index.umd.js"></script>
+<script src="data/seed-rev.js?v=3"></script>
 <script src="js/util.js?v=1"></script>
-<script src="js/db.js?v=3"></script>
+<script src="js/db.js?v=6"></script>
 <script src="js/speech.js?v=2"></script>
 <script src="js/pron.js?v=1"></script>
 <script src="js/kho.js?v=3"></script>
-<script src="js/grammar.js?v=3"></script>
-<script src="js/srs.js?v=4"></script>
-<script src="js/hoc.js?v=1"></script>
-<script src="js/sync.js?v=2"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/grammar.js?v=4"></script>
+<script src="js/srs.js?v=6"></script>
+<script src="js/hoc.js?v=4"></script>
+<script src="js/ghi.js?v=1"></script>
+<script src="js/phatam.js?v=1"></script>
+<script src="js/sync.js?v=3"></script>
+<script src="js/app.js?v=9"></script>
 <script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

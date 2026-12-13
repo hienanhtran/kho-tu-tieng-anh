@@ -12,9 +12,11 @@ App học từ vựng tiếng Anh cá nhân: kho tra cứu, ngữ pháp và ôn 
 
 | Tab | Dùng để |
 |---|---|
-| **Kho từ** | Tra 5.700 từ, cụm từ, thuật ngữ và câu mẫu. Bấm 🔊 để nghe. Mở một từ để xem đủ nghĩa, ví dụ, sửa nội dung, hoặc bấm **Học từ này** để đưa vào lịch ôn. |
-| **Ôn tập** | Ôn thẻ đến hạn và học từ mới mỗi ngày. 4 kiểu thẻ: Từ → Nghĩa, Nghĩa → Gõ từ, Nghe → Gõ từ, Điền vào câu. Chấm bằng 4 nút Lại / Khó / Tốt / Dễ; app tính ngày ôn tiếp theo. |
-| **Ngữ pháp** | 59 chủ điểm có giải thích và bài luyện nhanh. |
+| **Kho từ** | Tra khoảng 6.000 từ, cụm từ, thuật ngữ (có hơn 500 thuật ngữ ngành AI) và câu mẫu. Bấm 🔊 để nghe. Mở một từ để xem đủ nghĩa, ví dụ, sửa nội dung, hoặc bấm **Học từ này** để đưa vào lịch ôn. |
+| **Ôn tập** | Ôn thẻ đến hạn và học từ mới mỗi ngày. 6 kiểu thẻ: Từ → Nghĩa, Nghĩa → Gõ từ, Nghe → Gõ từ, Điền vào câu, Điền cụm đi kèm (giới từ / collocation), Đổi dạng từ (word family). Chấm bằng 4 nút Lại / Khó / Tốt / Dễ; app tính ngày ôn tiếp theo. |
+| **Ghi từ** | Ghi lại từ hoặc cụm từ gặp mà chưa hiểu, kèm câu gặp nó. App cho xem trước nghĩa tiếng Anh. Từ được đồng bộ lên Supabase; khi bạn nhắn Claude "xử lý hộp từ mới", Claude đọc, phân tích, chọn word family, cụm động từ và câu cần học rồi thêm vào kho. |
+| **Ngữ pháp** | 59 chủ điểm có giải thích và bài luyện nhanh. Mỗi chủ điểm có nút **Đưa vào lịch ôn** để các câu luyện thành thẻ ôn (3 câu mới mỗi ngày). |
+| **Phát âm** | Bảng 44 âm IPA (giọng Anh) có ví dụ và mẹo cho người Việt, 19 nhóm cặp âm tối thiểu, bài Nghe và chọn. |
 | **Cài đặt** | Đăng nhập đồng bộ, số từ mới mỗi ngày, mục tiêu nhớ, kiểu thẻ, giọng đọc, sao lưu. |
 
 ## Phím tắt khi ôn
@@ -33,7 +35,8 @@ Khoá Supabase trong `js/sync.js` là khoá công khai (publishable). Dữ liệ
 
 Nội dung gốc được tổng hợp bằng script trong thư mục dự án (không nằm trong repo này):
 
-- Từ vựng: chạy script tổng hợp rồi vào Cài đặt → **Nạp lại dữ liệu tổng hợp**. Từ đã sửa trong app được giữ.
+- Từ vựng: thêm file vào `data/them-moi/` rồi chạy `python tools/build_app_data.py`. Khi mở app, kho tự cập nhật lên bản mới; từ đã sửa trong app được giữ.
+- Hộp từ mới: `python tools/hop_tu.py` in ra các từ đang chờ; phần đã phân tích ghi vào `data/them-moi/hop-tu.json`.
 - Ngữ pháp: sửa `data/ngu-phap/*.json` rồi chạy `python tools/build_grammar.py`.
 
 Sau khi sửa file, đẩy lên GitHub là trang tự cập nhật sau khoảng 1 phút.

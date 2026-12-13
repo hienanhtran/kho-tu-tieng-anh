@@ -53,13 +53,53 @@
     const c = await SRS.next(H.skip);
     H.card = c; H.verdict = null; H.given = '';
     if (!c) { H.phase = 'idle'; await done(); await bar(); return; }
+    if (c.type === 'gram') {
+      const [, tid, i] = c.id.split(':');
+      await Gram.load();
+      const t = Gram.byId(tid), p = t && (t.practice || [])[+i];
+      if (!p) { H.skip.add(c.id); return H.next(); }
+      H.gram = { t, p }; H.e = null; H.s = null; H.phase = 'front'; H.t0 = Date.now();
+      gramFront(); await bar(); return;
+    }
     const e = entry(c.entryId);
     const s = e && (e.senses || []).find((x) => x.id === c.senseId);
-    if (!e || !s) { H.skip.add(c.id); return H.next(); }   // từ đã bị xoá khỏi kho
+    if (!e || !s || (c.type === 'colloc' && !SRS.collocFor(e)) || (c.type === 'family' && !SRS.familyFor(e))) { H.skip.add(c.id); return H.next(); }   // từ đã bị xoá / đổi nội dung
     H.e = e; H.s = s; H.phase = 'front'; H.t0 = Date.now();
     front();
     await bar();
   };
+
+  /* thẻ Luyện nhanh ngữ pháp */
+  const gnorm = (x) => String(x || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.!?]+$/, '').replace(/\s+/g, ' ').trim();
+  function gramFront() {
+    const { t, p } = H.gram;
+    const q = esc(p.q).replace('___', '<span class="qc__blank">____</span>');
+    const tag = `<div class="qc__type">Ngữ pháp · ${esc(t.title)}${H.card.state === 0 ? ' · <b>mới</b>' : ''}</div>`;
+    const ctl = p.type === 'mcq'
+      ? `<div class="gopts">${p.options.map((o, j) => `<button class="gopt" data-gopt="${j}">${esc(o)}</button>`).join('')}</div>`
+      : `<form class="qc__form" id="qcForm"><input id="qcIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Gõ đáp án">
+         <button class="btn btn--primary">Kiểm tra</button></form>`;
+    $('#hocCard').innerHTML = `${tag}<div class="qc__ex qc__ex--big">${q}</div>${ctl}`;
+    act('<button class="btn" data-giveup>Không biết</button>');
+    const inp = $('#qcIn'); if (inp) setTimeout(() => inp.focus(), 30);
+  }
+  async function gramBack(given) {
+    const { t, p } = H.gram;
+    H.phase = 'back';
+    const ans = p.type === 'mcq' ? p.options[p.a] : p.a[0];
+    const ok = given != null && (p.type === 'mcq' ? +given === p.a : p.a.some((a) => gnorm(a) === gnorm(given)));
+    H.verdict = ok ? 'ok' : 'bad';
+    const shown = p.type === 'mcq' && given != null ? p.options[+given] : given;
+    $('#hocCard').innerHTML = `<div class="qc__type">Ngữ pháp · ${esc(t.title)}</div>
+      <div class="qc__res qc__res--${H.verdict}">${ok ? '✓ Đúng' : '✗ Chưa đúng'}${shown ? ` · bạn ${p.type === 'mcq' ? 'chọn' : 'gõ'}: <b>${esc(shown)}</b>` : ''}${ok ? '' : ` · đáp án: <b>${esc(ans)}</b>`}</div>
+      <div class="qc__ex qc__ex--big">${esc(p.q).replace('___', `<b>${esc(ans)}</b>`)}</div>
+      ${p.why ? `<div class="sense"><div class="sense__en">${esc(p.why)}</div></div>` : ''}
+      <button class="linkbtn" data-gtopic="${t.id}">Xem lại chủ điểm ${esc(t.title)} ›</button>`;
+    const iv = await SRS.preview(H.card);
+    H.sugg = ok ? 3 : 1;
+    act(`<div class="grades">${GRADES.map((x) => `<button class="grade grade--${x.cls}${x.g === H.sugg ? ' is-sugg' : ''}" data-grade="${x.g}">
+      <b>${x.label}</b><small>${SRS.fmtIvl(iv[x.g])}</small><kbd>${x.g}</kbd></button>`).join('')}</div>`);
+  }
 
   function front() {
     const { card, e, s } = H;
@@ -84,6 +124,17 @@
           <button class="btn" data-say-slow="${esc(e.head)}">🐢 Chậm</button></div>
           <div class="qc__line" style="justify-content:center"><span class="qc__hint">${ans.split(' ').length > 1 ? ans.split(' ').length + ' từ' : ans.length + ' chữ cái'}</span></div>`;
         say(e.head);
+      } else if (card.type === 'colloc') {
+        const z = SRS.collocFor(e);
+        H.colloc = z;
+        const toks = z.pattern.split(/\s+/);
+        q = `<div class="qc__ex qc__ex--big">${toks.map((t, i) => i === z.i ? `<span class="qc__blank">${z.answer.length <= 4 ? '____' : esc(hintOf(z.answer))}</span>` : esc(t)).join(' ')}</div>
+          <div class="qc__en">${esc(z.vi || s.vi || '')}</div><div class="qc__line"><span class="hint">Điền giới từ / từ đi kèm còn thiếu</span></div>`;
+      } else if (card.type === 'family') {
+        const z = SRS.familyFor(e);
+        H.family = z;
+        q = `<div class="qc__vi">${esc(z.posVi)} của <b>${esc(e.head)}</b>?</div>
+          ${z.vi ? `<div class="qc__en">${esc(z.vi)}</div>` : ''}<div class="qc__line"><span class="qc__hint">${esc(hintOf(z.w))}</span></div>`;
       } else {
         const z = SRS.clozeFor(e, s);
         H.cloze = z;
@@ -104,7 +155,7 @@
     H.phase = 'back';
     let res = '';
     if (card.type !== 'en_vi') {
-      const right = card.type === 'cloze' ? H.cloze.text : e.head;
+      const right = card.type === 'cloze' ? H.cloze.text : card.type === 'colloc' ? H.colloc.answer : card.type === 'family' ? H.family.w : e.head;
       const v = H.verdict;
       res = `<div class="qc__res qc__res--${v}">${v === 'ok' ? '✓ Đúng' : v === 'close' ? '≈ Gần đúng' : '✗ Chưa đúng'}
         ${H.given ? ` · bạn gõ: <b>${esc(H.given)}</b>` : ''}${v !== 'ok' ? ` · đáp án: <b>${esc(right)}</b>` : ''}</div>`;
@@ -117,6 +168,8 @@
       <div class="qc__line"><span class="d__ipa">${esc(e.ipa || '')}</span>${posTags(e)}
         <button class="spk" data-say="${esc(e.head)}">🔊</button><button class="spk" data-say-slow="${esc(e.head)}">🐢</button></div>
       <div class="sense">${s.vi ? `<div class="sense__vi">${esc(s.vi)}</div>` : ''}${s.en ? `<div class="sense__en">${esc(s.en)}</div>` : ''}${exs}</div>
+      ${card.type === 'colloc' ? `<div class="sense"><div class="sense__vi">${esc(H.colloc.pattern)}</div>${H.colloc.vi ? `<div class="sense__en">${esc(H.colloc.vi)}</div>` : ''}${H.colloc.ex ? `<div class="ex">${esc(H.colloc.ex)}</div>` : ''}</div>` : ''}
+      ${card.type === 'family' ? `<div class="sense"><div class="sense__vi">${esc(H.family.w)} <span class="tag">${esc(H.family.pos)}</span></div>${H.family.vi ? `<div class="sense__en">${esc(H.family.vi)}</div>` : ''}</div>` : ''}
       ${others}<button class="linkbtn" data-open="${e.id}">Xem đầy đủ trong kho ›</button>`;
     if (SRS.cfg.autoAudio && (card.type === 'vi_en' || card.type === 'cloze')) say(e.head);
     const iv = await SRS.preview(card);
@@ -140,8 +193,10 @@
     const inp = $('#qcIn');
     if (!inp || H.phase !== 'front') return;
     if (!inp.value.trim()) { inp.focus(); return; }
+    if (H.card.type === 'gram') { gramBack(inp.value.trim()); return; }
     H.given = inp.value.trim();
-    const answers = H.card.type === 'cloze' ? [SRS.norm(H.cloze.text)] : SRS.answers(H.e.head);
+    const t = H.card.type;
+    const answers = t === 'cloze' ? [SRS.norm(H.cloze.text)] : t === 'colloc' ? [H.colloc.answer] : t === 'family' ? SRS.answers(H.family.w) : SRS.answers(H.e.head);
     H.verdict = SRS.check(H.given, answers, H.card.type === 'cloze' ? H.e.head : null);
     back();
   }
@@ -210,7 +265,11 @@
     view.addEventListener('click', async (ev) => {
       const t = ev.target;
       if (t.closest('[data-flip]')) return back();
-      if (t.closest('[data-giveup]')) { H.given = ''; H.verdict = 'bad'; return back(); }
+      if (t.closest('[data-giveup]')) { H.given = ''; H.verdict = 'bad'; return H.card && H.card.type === 'gram' ? gramBack(null) : back(); }
+      const go = t.closest('[data-gopt]');
+      if (go && H.phase === 'front' && H.card.type === 'gram') return gramBack(go.dataset.gopt);
+      const gt = t.closest('[data-gtopic]');
+      if (gt) { location.hash = 'nguphap'; setTimeout(() => Gram.open(gt.dataset.gtopic), 300); return; }
       const g = t.closest('[data-grade]');
       if (g) return grade(+g.dataset.grade);
       const sp = t.closest('[data-say]');
@@ -228,6 +287,7 @@
       }
       if (t.closest('#hcUndo')) {
         const c = await SRS.undo();
+        if (c && c.type === 'gram') { await DB.db.cards.update(c.id, { due: Date.now() - 1 }); H.skip.delete(c.id); return H.next(); }
         if (c) { H.card = c; H.e = entry(c.entryId); H.s = H.e.senses.find((x) => x.id === c.senseId); H.phase = 'front'; H.t0 = Date.now(); front(); bar(); stats(); }
       }
     });

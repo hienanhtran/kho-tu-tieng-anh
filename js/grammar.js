@@ -86,7 +86,7 @@
       sec('Khi nào KHÔNG dùng', notUse) +
       sec('Lỗi người Việt hay mắc', mistakes) +
       sec('Phân biệt', compare) +
-      sec(`Luyện nhanh · ${t.practice.length} câu`, `<div id="gPractice"></div>`) +
+      sec(`Luyện nhanh · ${t.practice.length} câu`, `<div class="gsrs" id="gSrs"></div><div id="gPractice"></div>`) +
       sec('Liên quan', related.length ? `<div class="chips">${related.map((r) =>
         `<button class="chip" data-topic="${r.id}">${esc(r.title)}${r.ready ? '' : ' <small>(sắp có)</small>'}</button>`).join('')}</div>` : '') +
       notes;
@@ -99,7 +99,24 @@
       if (o) G.open(o.dataset.topic);
     });
     practice(t, $('#gPractice'));
+    srsBox(t);
   };
+
+  // đưa / bỏ các câu Luyện nhanh của chủ điểm vào lịch ôn
+  async function srsBox(t) {
+    const box = $('#gSrs');
+    if (!box || !window.SRS || !(t.practice || []).length) return;
+    const n = await DB.db.cards.where('entryId').equals('G:' + t.id).count();
+    box.innerHTML = n
+      ? `<span class="hint">✓ ${n} câu đang trong lịch ôn.</span> <button class="linkbtn" data-gsrs-off>Bỏ khỏi lịch ôn</button>`
+      : `<button class="btn btn--sm" data-gsrs-on>＋ Đưa ${t.practice.length} câu vào lịch ôn</button> <span class="hint">mỗi ngày 3 câu mới, ôn lại theo lịch FSRS</span>`;
+    box.onclick = async (ev) => {
+      if (ev.target.closest('[data-gsrs-on]')) { const k = await SRS.addGrammar(t); U.toast(`Đã đưa ${k} câu vào lịch ôn`); }
+      else if (ev.target.closest('[data-gsrs-off]')) { await SRS.removeGrammar(t.id); U.toast('Đã bỏ khỏi lịch ôn'); }
+      else return;
+      srsBox(t);
+    };
+  }
 
   // ghi chép gốc của bạn có tên khớp với chủ điểm (ví dụ "Câu gián tiếp")
   function userNotes(t) {
