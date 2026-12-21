@@ -361,3 +361,44 @@ html,body{overflow-x:hidden; max-width:100%; touch-action:manipulation}
   .counts{display:grid; grid-template-columns:1fr 1fr; gap:8px}
   .count{min-width:0; padding:10px 12px}
 }
+
+/* ───────── Chấm phát âm (Azure) + shadowing ───────── */
+.hoc__pron{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; padding-top:10px; border-top:1px dashed var(--line-2)}
+.ch{margin-top:10px; display:flex; flex-direction:column; gap:10px}
+.ch__ref{font-size:20px; font-weight:700; text-align:center}
+.ch__btns{display:flex; gap:6px; flex-wrap:wrap; justify-content:center}
+.ch__rec.is-rec{background:#e5484d; animation:chpulse 1.1s infinite}
+@keyframes chpulse{50%{opacity:.7}}
+.ch__waves{display:grid; grid-template-columns:auto 1fr; gap:4px 8px; align-items:center}
+.ch__wl{font-size:11px; color:var(--muted); font-weight:600}
+.ch__cv{width:100%; height:48px; background:var(--glass-2); border-radius:8px}
+.ch__out{display:flex; flex-direction:column; gap:8px}
+.ch__out .err{color:#c0392b}
+.ch__scores{display:flex; gap:6px; flex-wrap:wrap; justify-content:center}
+.ch__sc{min-width:64px; text-align:center; padding:6px 8px; border-radius:10px; background:var(--glass-2)}
+.ch__sc b{display:block; font-size:20px}
+.ch__sc small{font-size:11px; color:var(--muted)}
+.ch__sc--ok b,.ch__w--ok small,.ch__p--ok small{color:#1a9a6b}
+.ch__sc--mid b,.ch__w--mid small,.ch__p--mid small{color:#c98a12}
+.ch__sc--bad b,.ch__w--bad small,.ch__p--bad small{color:#d1434a}
+.ch__words{display:flex; gap:6px; flex-wrap:wrap; justify-content:center}
+.ch__w{border:1px solid var(--line-2); background:var(--glass-2); border-radius:10px; padding:5px 10px; cursor:pointer; font-weight:600; font-size:15px}
+.ch__w small{margin-left:5px; font-size:12px}
+.ch__w--bad{border-color:rgba(209,67,74,.5); background:rgba(209,67,74,.08)}
+.ch__w--mid{border-color:rgba(201,138,18,.45)}
+.ch__w.is-ins{text-decoration:line-through}
+.ch__w.is-on{outline:2px solid #3f74e6}
+.ch__errs{font-size:13px; text-align:center}
+.ch__phs{display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+.ch__p{display:inline-flex; flex-direction:column; align-items:center; padding:4px 8px; border-radius:8px; background:var(--glass-2); font-family:inherit}
+.ch__p small{font-size:11px}
+.ch__p em{font-size:10px; font-style:normal; color:#d1434a}
+.ch__p--bad{background:rgba(209,67,74,.1)}
+.ch__tip{font-size:13px; line-height:1.5}
+.ch__tip .chip{margin:2px}
+.pa__weak{padding:10px 0; border-bottom:1px dashed var(--line-2)}
+.pa__wh{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+.pa__sym--sm{font-size:18px}
+.pa__avg{font-weight:800; font-size:16px}
+.pa__avg.ch__sc--bad{color:#d1434a} .pa__avg.ch__sc--mid{color:#c98a12}
+@media (max-width:600px){ .ch__ref{font-size:18px} .ch__sc{min-width:56px} .ch__btns .btn{padding:7px 10px} }

@@ -42,11 +42,13 @@
     const doms = Kho.domains ? Kho.domains() : [];
     const ti = await SRS.loadToday();
     const tn = ti.claude + ti.weak + ti.look;
+    const pd = window.Cham ? (await Cham.due()).length : 0;
     $('#hocSrc').innerHTML = `<option value="">Tất cả (theo Cài đặt)</option>
       <option value="today">Bộ hôm nay (${tn} từ: hay sai, vừa tra, Claude chọn)</option><option value="word">Từ vựng</option>
       <option value="phrase">Cụm từ</option><option value="specialized">Chuyên ngành (tất cả)</option>
       ${doms.map(([d]) => `<option value="dom:${esc(d)}">Chuyên ngành: ${esc(d)}</option>`).join('')}
-      <option value="gram">Ngữ pháp (câu đã đưa vào lịch)</option>`;
+      <option value="gram">Ngữ pháp (câu đã đưa vào lịch)</option>
+      <option value="pron">Luyện phát âm (${pd} từ đến hạn${window.Cham && !Cham.ready() ? ', cần khoá Azure' : ''})</option>`;
     $('#hocType').innerHTML = `<option value="">Trộn các kiểu (theo lịch)</option>` +
       SRS.TYPES.map((t) => `<option value="${t}">${esc(SRS.TYPE_NAME[t])}</option>`).join('');
     $('#hocSrc').value = SRS.focus.src; $('#hocType').value = SRS.focus.type;
@@ -77,6 +79,7 @@
   };
 
   H.next = async () => {
+    if (SRS.focus.src === 'pron') return pronNext();
     const c = await SRS.next(H.skip);
     H.card = c; H.verdict = null; H.given = '';
     if (!c && SRS.cfg.newPerDay < 0 && !H.refilled) {
@@ -102,6 +105,30 @@
     front();
     await bar();
   };
+
+  /* Luyện phát âm: các từ chấm chưa đạt, đến hạn đọc lại (giãn 1–3–7–14–30 ngày); hết thì gợi ý từ chứa âm bạn yếu */
+  H.pskip = new Set();
+  async function pronNext() {
+    H.card = null; H.phase = 'pron';
+    const list = (await Cham.due()).filter((o) => !H.pskip.has(o.t.toLowerCase()));
+    const o = list[0];
+    if (!o) {
+      const weak = await Cham.weak(4);
+      const sug = [...new Set(weak.flatMap((w) => [...(w.ex || []), ...PhatAm.examples(w.p)]))].slice(0, 10);
+      $('#hocCard').innerHTML = `<div class="qc__type">Luyện phát âm</div><h3 style="text-align:center">Không còn từ đến hạn luyện phát âm</h3>
+        <p class="hint" style="text-align:center">Từ nào bạn đọc dưới 80 điểm (trong Ôn tập hay tab Phát âm) sẽ quay lại đây theo lịch giãn dần.</p>
+        ${sug.length ? `<p class="hint" style="text-align:center">Luyện thêm các từ chứa âm bạn hay sai (${weak.map((w) => '/' + esc(w.p) + '/').join(' ')}):</p>
+          <div class="row" style="justify-content:center;flex-wrap:wrap">${sug.map((w) => `<button class="chip" data-ptry="${esc(w)}">${esc(w)}</button>`).join('')}</div>` : ''}
+        <div id="hocCham"></div>`;
+      act('');
+      return;
+    }
+    const e = o.id ? entry(o.id) : null;
+    $('#hocCard').innerHTML = `<div class="qc__type">Luyện phát âm · còn ${list.length} · lần trước ${o.score} điểm (tốt nhất ${o.best})</div>
+      ${e && e.senses && e.senses[0] && e.senses[0].vi ? `<div class="qc__en" style="text-align:center">${esc(e.senses[0].vi)}</div>` : ''}<div id="hocCham"></div>`;
+    Cham.mount($('#hocCham'), o.t, { ipa: e && e.head.toLowerCase() === o.t.toLowerCase() ? e.ipa : '', entryId: o.id });
+    act('<button class="btn btn--primary" data-pnext>Từ tiếp ›</button>');
+  }
 
   /* thẻ Luyện nhanh ngữ pháp */
   const gnorm = (x) => String(x || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.!?]+$/, '').replace(/\s+/g, ' ').trim();
@@ -204,7 +231,9 @@
       <div class="sense">${s.vi ? `<div class="sense__vi">${esc(s.vi)}</div>` : ''}${s.en ? `<div class="sense__en">${esc(s.en)}</div>` : ''}${exs}</div>
       ${card.type === 'colloc' ? `<div class="sense"><div class="sense__vi">${esc(H.colloc.pattern)}</div>${H.colloc.vi ? `<div class="sense__en">${esc(H.colloc.vi)}</div>` : ''}${H.colloc.ex ? `<div class="ex">${esc(H.colloc.ex)}</div>` : ''}</div>` : ''}
       ${card.type === 'family' ? `<div class="sense"><div class="sense__vi">${esc(H.family.w)} <span class="tag">${esc(H.family.pos)}</span></div>${H.family.vi ? `<div class="sense__en">${esc(H.family.vi)}</div>` : ''}</div>` : ''}
-      ${others}<button class="linkbtn" data-open="${e.id}">Xem đầy đủ trong kho ›</button>`;
+      ${others}<button class="linkbtn" data-open="${e.id}">Xem đầy đủ trong kho ›</button>
+      <div class="hoc__pron"><span class="hint">Luyện phát âm:</span><button class="btn btn--sm" data-pron="w">🎙 Đọc từ</button>${exs ? '<button class="btn btn--sm" data-pron="s">🎙 Đọc câu ví dụ</button>' : ''}</div>
+      <div id="hocCham"></div>`;
     if (SRS.cfg.autoAudio && (card.type === 'vi_en' || card.type === 'cloze')) say(e.head);
     const iv = await SRS.preview(card);
     const sugg = card.type === 'en_vi' ? 3 : H.verdict === 'ok' ? 3 : H.verdict === 'close' ? 2 : 1;
@@ -310,6 +339,17 @@
       if (sp) return say(sp.dataset.say);
       const sl = t.closest('[data-say-slow]');
       if (sl) return say(sl.dataset.saySlow, true);
+      const pr = t.closest('[data-pron]');
+      if (pr && H.e) {
+        const x = (H.s.examples || []).find((y) => y && y.en);
+        const text = pr.dataset.pron === 's' && x ? x.en : SRS.answers(H.e.head)[0] ? H.e.head.replace(/\(.*?\)/g, '').replace(/\b(sb|sth)\b/g, '').replace(/\s+/g, ' ').trim() : H.e.head;
+        Cham.mount($('#hocCham'), text, { ipa: pr.dataset.pron === 'w' ? H.e.ipa : '', entryId: H.e.id });
+        return;
+      }
+      if (t.closest('[data-pnext]')) { const r = $('#hocCham .ch__ref'); if (r) H.pskip.add(r.firstChild.textContent.trim().toLowerCase()); return pronNext(); }
+      const pt = t.closest('[data-ptry]');
+      if (pt) { Cham.mount($('#hocCham'), pt.dataset.ptry, {}); return; }
+      if (t.closest('#hocCham')) return;
       const op = t.closest('[data-open]');
       if (op) { const e = entry(op.dataset.open); if (e) Kho.openEntry(e); return; }
       if (t.closest('[data-more]')) {

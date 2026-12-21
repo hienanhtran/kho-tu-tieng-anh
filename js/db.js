@@ -25,7 +25,7 @@
     const r = await db.meta.get(key);
     return r ? r.value : def;
   };
-  const SYNCED_META = ['settings', 'gprog', 'newDay', 'lookups'];
+  const SYNCED_META = ['settings', 'gprog', 'newDay', 'lookups', 'phonStats', 'phonWords'];
   DB.setMeta = async (key, value) => {
     await db.meta.put({ key, value });
     if (window.Sync && SYNCED_META.includes(key)) Sync.mark('settings', key);

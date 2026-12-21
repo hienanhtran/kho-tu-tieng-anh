@@ -76,6 +76,12 @@
     ['có / không âm cuối', 'Người Việt hay nuốt âm cuối', [['cart', 'car'], ['bike', 'by'], ['night', 'nigh'], ['seat', 'sea'], ['time', 'tie']]],
   ];
 
+  // mẹo khẩu hình và cặp âm tối thiểu cho một âm (dùng khi chấm phát âm báo âm sai)
+  const TIP = new Map([...VOWELS, ...CONS].map(([sym, , t]) => [sym, t]));
+  TIP.set('ə', TIP.get('ə')); TIP.set('ɚ', TIP.get('ə'));
+  P.tip = (p) => TIP.get(p) || '';
+  P.examples = (p) => ([...VOWELS, ...CONS].find(([sym]) => sym === p) || [, []])[1].map((x) => x[0]);
+  P.pairsFor = (p) => PAIRS.filter(([g]) => g.split(' (')[0].split(' / ').includes(p)).flatMap(([, , l]) => l);
   const say = (w, slow) => (window.Pron && !w.includes(',') ? Pron.say(w, slow) : Speech.say(w, slow ? 0.6 : undefined));
 
   function soundCard([sym, ex, tip]) {
@@ -90,6 +96,7 @@
     if (box.dataset.done) return;
     box.dataset.done = '1';
     box.innerHTML = `
+      <div class="panel" id="paWeak"></div>
       <div class="panel"><h3 class="panel__title">Nguyên âm <small class="hint">12 đơn, 8 đôi</small></h3>
         <p class="hint">Bấm ký hiệu để nghe cả ba ví dụ, bấm từng từ để nghe riêng. Từng từ dùng bản ghi âm từ điển khi có, nếu không thì giọng máy. Đổi giọng Anh/Mỹ trong Cài đặt.</p>
         <div class="pa__grid">${VOWELS.map(soundCard).join('')}</div></div>
@@ -102,6 +109,36 @@
       </div>
       <div class="panel" id="paQuiz"></div>`;
     quiz();
+    P.weak();
+  };
+
+  /* Âm bạn hay sai (từ kết quả chấm Azure): mẹo khẩu hình, cặp âm tối thiểu, từ luyện, và khung thu âm để luyện ngay */
+  P.weak = async () => {
+    const el = $('#paWeak');
+    if (!el || !window.Cham) return;
+    const list = await Cham.weak(8);
+    const due = await Cham.due();
+    if (!list.length) {
+      el.innerHTML = `<h3 class="panel__title">Âm bạn hay sai</h3><p class="hint">${Cham.ready()
+        ? 'Chưa đủ dữ liệu. Mỗi lần bạn bấm 🎙 trong Ôn tập, Azure chấm từng âm; âm nào điểm thấp lặp lại sẽ hiện ở đây kèm mẹo và cặp âm để luyện.'
+        : 'Nhập khoá Azure ở Cài đặt → Chấm phát âm để app chấm từng âm và tìm ra các âm bạn hay sai.'}</p>
+        ${due.length ? `<p>Có <b>${due.length}</b> từ đến hạn luyện phát âm: vào Ôn tập → chọn "Luyện phát âm".</p>` : ''}`;
+      return;
+    }
+    el.innerHTML = `<h3 class="panel__title">Âm bạn hay sai <small class="hint">điểm trung bình gần đây, thấp nhất trước</small></h3>
+      ${due.length ? `<p>Có <b>${due.length}</b> từ đến hạn luyện phát âm: vào Ôn tập → chọn "Luyện phát âm".</p>` : ''}
+      ${list.map((o) => {
+        const as = Object.entries(o.as || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([x]) => '/' + esc(x) + '/').join(', ');
+        const inPairs = new Set(P.pairsFor(o.p).slice(0, 5).flat());
+        const words = [...new Set([...(o.ex || []), ...P.examples(o.p)])].filter((w) => !inPairs.has(w)).slice(0, 6);
+        return `<div class="pa__weak"><div class="pa__wh"><b class="pa__sym pa__sym--sm">/${esc(o.p)}/</b>
+            <span class="pa__avg ch__sc--${o.avg >= 60 ? 'mid' : 'bad'}">${o.avg}</span>
+            <span class="hint">${o.n} lần đọc · sai ${o.bad}${as ? ` · hay thành ${as}` : ''}</span></div>
+          <div class="pa__tip">${esc(P.tip(o.p) || '')}</div>
+          <div class="pa__pl">${P.pairsFor(o.p).slice(0, 5).map(([a, b]) => `<span class="pa__pp"><button class="chip" data-prac="${esc(a)}">${esc(a)}</button><button class="chip" data-prac="${esc(b)}">${esc(b)}</button></span>`).join('')}
+            ${words.map((w) => `<button class="chip" data-prac="${esc(w)}">${esc(w)}</button>`).join('')}</div></div>`;
+      }).join('')}
+      <div id="paPrac"></div><p class="hint">Bấm một từ để thu âm và chấm ngay.</p>`;
   };
 
   /* Nghe và chọn */
@@ -121,6 +158,9 @@
 
   P.init = () => {
     $('#view-phatam').addEventListener('click', (ev) => {
+      const pr = ev.target.closest('[data-prac]');
+      if (pr) { Cham.mount($('#paPrac'), pr.dataset.prac, { onDone: () => {} }); $('#paPrac').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+      if (ev.target.closest('#paPrac')) return;
       const s = ev.target.closest('[data-say]');
       if (s && ev.target.closest('#paBox')) return say(s.dataset.say);
       if (!Q || !Q.cur) return;

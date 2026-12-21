@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Noto+Sans:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -203,6 +203,15 @@
       <div class="status" id="voiceStatus"></div>
     </div>
     <div class="panel">
+      <h3 class="panel__title">Chấm phát âm (Azure)</h3>
+      <p class="hint">Dùng dịch vụ Pronunciation Assessment của Microsoft Azure: chấm từng âm, báo bỏ sót / thừa / sai âm, độ trôi chảy và ngữ điệu (ngữ điệu chỉ có khi chọn giọng Mỹ). Gói miễn phí F0 đủ cho một người học.
+        Khoá chỉ lưu trong trình duyệt của máy này, không đồng bộ lên mạng; mỗi máy nhập một lần.</p>
+      <label class="field field--block"><span class="field__lbl">Khoá (Key 1)</span><input id="azKey" type="password" autocomplete="off" placeholder="dán KEY 1 từ trang Keys and Endpoint"></label>
+      <label class="field field--block"><span class="field__lbl">Vùng (Location/Region)</span><input id="azRegion" autocomplete="off" placeholder="ví dụ: southeastasia"></label>
+      <div class="row"><button class="btn btn--primary" id="azSave">Lưu và thử</button><button class="btn" id="azDel">Xoá khoá</button></div>
+      <div class="status" id="azStatus"></div>
+    </div>
+    <div class="panel">
       <h3 class="panel__title">IPA và audio người thật</h3>
       <p class="hint">App tự lấy IPA và file phát âm thật (giọng Anh/Mỹ) từ từ điển mở Free Dictionary API, lưu lại trong máy nên mỗi từ chỉ tải một lần. Từ nào không có audio thật thì đọc bằng giọng máy.</p>
       <p class="hint" id="pronInfo"></p>
@@ -257,17 +266,18 @@
 <script src="https://cdn.jsdelivr.net/npm/ts-fsrs@6.0.1/dist/index.umd.js"></script>
 <script src="data/seed-rev.js?v=3"></script>
 <script src="js/util.js?v=1"></script>
-<script src="js/db.js?v=7"></script>
+<script src="js/db.js?v=8"></script>
 <script src="js/speech.js?v=2"></script>
 <script src="js/pron.js?v=1"></script>
 <script src="js/kho.js?v=6"></script>
 <script src="js/grammar.js?v=4"></script>
 <script src="js/srs.js?v=12"></script>
-<script src="js/hoc.js?v=9"></script>
+<script src="js/hoc.js?v=10"></script>
 <script src="js/ghi.js?v=1"></script>
-<script src="js/phatam.js?v=1"></script>
-<script src="js/sync.js?v=4"></script>
-<script src="js/app.js?v=10"></script>
+<script src="js/phatam.js?v=2"></script>
+<script src="js/cham.js?v=1"></script>
+<script src="js/sync.js?v=5"></script>
+<script src="js/app.js?v=11"></script>
 <script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>
