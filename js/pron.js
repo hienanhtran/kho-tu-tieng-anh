@@ -132,6 +132,15 @@
 
   // phát âm một từ: audio người thật nếu có, không thì giọng máy
   Pron.say = async (head, slow) => {
+    // đã có khoá Azure: mọi chỗ đọc mẫu dùng cùng giọng Azure với phần chấm phát âm, để nghe và chấm cùng một chuẩn
+    if (window.Cham && Cham.ready()) {
+      try {
+        if (audio) audio.pause();
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        await Cham.play(await Cham.model(String(head).replace(/\(.*?\)/g, ' ').replace(/\b(sb|sth)\b/g, ' ').replace(/\s+/g, ' ').trim(), slow));
+        return { name: 'Azure ' + Cham.locale(), lang: Cham.locale() };
+      } catch (e) { /* lỗi mạng / hết hạn mức: dùng audio từ điển như cũ */ }
+    }
     let p = null;
     try { p = await Pron.get(head); } catch (e) { /* bị giới hạn: dùng giọng máy */ }
     const url = Pron.audioFor(p);
