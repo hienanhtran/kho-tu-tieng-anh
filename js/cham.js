@@ -14,9 +14,12 @@
 
   /* ───────── cấu hình ───────── */
   C.cfg = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
-  C.setCfg = (key, region) => localStorage.setItem(KEY, JSON.stringify({ key: key.trim(), region: region.trim().toLowerCase() }));
+  C.setCfg = (key, region, loc) => localStorage.setItem(KEY, JSON.stringify({ key: key.trim(), region: region.trim().toLowerCase(), loc: loc || C.cfg().loc || 'en-US' }));
   C.ready = () => { const c = C.cfg(); return !!(c.key && c.region); };
-  const locale = () => (window.Speech && Speech.accent) || 'en-GB';
+  // Chuẩn chấm: Azure chỉ trả tên âm vị, "nghe như âm nào" và ngữ điệu đầy đủ với en-US, nên mặc định chấm theo giọng Mỹ.
+  // Giọng mẫu đi theo chuẩn chấm để bạn bắt chước đúng giọng đang được chấm.
+  const locale = () => C.cfg().loc || 'en-US';
+  C.locale = locale;
   const VOICE = { 'en-GB': 'en-GB-SoniaNeural', 'en-US': 'en-US-JennyNeural' };
   async function sdk() {
     if (!window.SpeechSDK) await U.loadScript(SDK_URL);
@@ -162,7 +165,7 @@
     for (const w of res.words) {
       if (w.err === 'Omission' || w.err === 'Insertion') continue;
       for (const p of w.ph) {
-        if (p.acc == null) continue;
+        if (p.acc == null || !p.p) continue;
         const o = st.ph[p.p] || (st.ph[p.p] = { n: 0, sum: 0, bad: 0, as: {}, ex: [] });
         // trung bình trượt: lần gần đây nặng hơn, để thấy được tiến bộ
         o.n++; o.sum = o.n === 1 ? p.acc : o.sum * 0.85 + p.acc * 0.15; o.last = now;
@@ -292,7 +295,7 @@
         w.prosody.forEach((x) => ERR[x] && bad.push(`<b>${esc(w.w)}</b>: ${ERR[x]}`));
       });
       out.innerHTML = `<div class="ch__scores">${sc('Phát âm', r.pron)}${sc('Đúng âm', r.acc)}${sc('Trôi chảy', r.flu)}${sc('Đủ từ', r.comp)}${sc('Ngữ điệu', r.pros)}</div>
-        <div class="ch__words">${r.words.map((w, i) => `<button class="ch__w ch__w--${w.err === 'Omission' ? 'bad' : col(w.acc)}${w.err === 'Insertion' ? ' is-ins' : ''}" data-chw="${i}">${esc(w.w)}<small>${w.acc == null ? '–' : Math.round(w.acc)}</small></button>`).join('')}</div>
+        <div class="ch__words">${r.words.map((w, i) => `<button class="ch__w ch__w--${w.err === 'Omission' ? 'bad' : col(Math.min(w.acc == null ? 100 : w.acc, ...w.ph.filter((p) => p.acc != null).map((p) => p.acc + 20)))}${w.err === 'Insertion' ? ' is-ins' : ''}" data-chw="${i}">${esc(w.w)}<small>${w.acc == null ? '–' : Math.round(w.acc)}</small></button>`).join('')}</div>
         ${bad.length ? `<div class="ch__errs">${bad.slice(0, 8).join(' · ')}</div>` : ''}
         <div class="ch__detail"></div>
         <div class="hint">${r.pron >= PASS ? '✓ Đạt. ' : 'Chưa đạt (cần ≥ 80). Từ này sẽ quay lại trong mục Luyện phát âm. '}Bấm vào từng từ để xem âm nào sai và cách sửa.${r.said ? ` · Azure nghe: “${esc(r.said)}”` : ''}</div>`;
@@ -302,8 +305,8 @@
     function detail(i) {
       const w = st.res.words[i];
       if (!w) return;
-      const ph = w.ph.map((p) => `<span class="ch__p ch__p--${col(p.acc)}">/${esc(p.p)}/<small>${p.acc == null ? '–' : Math.round(p.acc)}</small>${p.heard ? `<em>nghe như /${esc(p.heard)}/</em>` : ''}</span>`).join('');
-      const tips = [...new Set(w.ph.filter((p) => p.acc != null && p.acc < 70).map((p) => p.p))].map((p) => {
+      const ph = w.ph.map((p) => `<span class="ch__p ch__p--${col(p.acc)}">${p.p ? '/' + esc(p.p) + '/' : '?'}<small>${p.acc == null ? '–' : Math.round(p.acc)}</small>${p.heard ? `<em>nghe như /${esc(p.heard)}/</em>` : ''}</span>`).join('');
+      const tips = [...new Set(w.ph.filter((p) => p.p && p.acc != null && p.acc < 70).map((p) => p.p))].map((p) => {
         const t = tip(p);
         return t ? `<div class="ch__tip"><b>/${esc(p)}/</b> ${esc(t)}${PhatAm.pairsFor ? PhatAm.pairsFor(p).slice(0, 3).map(([a, b2]) => ` <button class="chip" data-say="${esc(a)}">${esc(a)}</button><button class="chip" data-say="${esc(b2)}">${esc(b2)}</button>`).join('') : ''}</div>` : '';
       }).join('');

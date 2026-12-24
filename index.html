@@ -204,10 +204,12 @@
     </div>
     <div class="panel">
       <h3 class="panel__title">Chấm phát âm (Azure)</h3>
-      <p class="hint">Dùng dịch vụ Pronunciation Assessment của Microsoft Azure: chấm từng âm, báo bỏ sót / thừa / sai âm, độ trôi chảy và ngữ điệu (ngữ điệu chỉ có khi chọn giọng Mỹ). Gói miễn phí F0 đủ cho một người học.
+      <p class="hint">Dùng dịch vụ Pronunciation Assessment của Microsoft Azure: chấm từng âm, báo bỏ sót / thừa / sai âm, độ trôi chảy và ngữ điệu (chi tiết từng âm và ngữ điệu chỉ có với chuẩn Mỹ). Gói miễn phí F0 đủ cho một người học.
         Khoá chỉ lưu trong trình duyệt của máy này, không đồng bộ lên mạng; mỗi máy nhập một lần.</p>
       <label class="field field--block"><span class="field__lbl">Khoá (Key 1)</span><input id="azKey" type="password" autocomplete="off" placeholder="dán KEY 1 từ trang Keys and Endpoint"></label>
       <label class="field field--block"><span class="field__lbl">Vùng (Location/Region)</span><input id="azRegion" autocomplete="off" placeholder="ví dụ: southeastasia"></label>
+      <label class="field field--block"><span class="field__lbl">Chuẩn chấm và giọng mẫu</span>
+        <select id="azLoc"><option value="en-US">Mỹ (khuyên dùng: chấm chi tiết từng âm, báo "nghe như âm nào", có ngữ điệu)</option><option value="en-GB">Anh (chỉ có điểm tổng và điểm từng từ, không có tên âm)</option></select></label>
       <div class="row"><button class="btn btn--primary" id="azSave">Lưu và thử</button><button class="btn" id="azDel">Xoá khoá</button></div>
       <div class="status" id="azStatus"></div>
     </div>
@@ -275,9 +277,9 @@
 <script src="js/hoc.js?v=10"></script>
 <script src="js/ghi.js?v=1"></script>
 <script src="js/phatam.js?v=2"></script>
-<script src="js/cham.js?v=1"></script>
+<script src="js/cham.js?v=2"></script>
 <script src="js/sync.js?v=5"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/app.js?v=12"></script>
 <script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

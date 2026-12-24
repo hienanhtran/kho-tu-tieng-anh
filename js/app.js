@@ -188,10 +188,12 @@
     // khoá Azure (chấm phát âm): chỉ trong localStorage của máy này
     const azc = Cham.cfg();
     $('#azKey').value = azc.key || ''; $('#azRegion').value = azc.region || '';
+    $('#azLoc').value = azc.loc || 'en-US';
+    $('#azLoc').addEventListener('change', () => { if (Cham.ready()) { const c = Cham.cfg(); Cham.setCfg(c.key, c.region, $('#azLoc').value); } });
     $('#azStatus').textContent = Cham.ready() ? 'Đã có khoá trên máy này.' : 'Chưa có khoá: Ôn tập vẫn thu âm và nghe xen kẽ được, nhưng chưa chấm điểm.';
     $('#azSave').addEventListener('click', async () => {
       if (!$('#azKey').value.trim() || !$('#azRegion').value.trim()) { $('#azStatus').textContent = 'Cần cả khoá và vùng.'; return; }
-      Cham.setCfg($('#azKey').value, $('#azRegion').value);
+      Cham.setCfg($('#azKey').value, $('#azRegion').value, $('#azLoc').value);
       $('#azStatus').textContent = 'Đang thử kết nối Azure…';
       try { const b = await Cham.model('pronunciation'); await Cham.play(b); $('#azStatus').textContent = '✓ Kết nối được. Vào Ôn tập, lật thẻ rồi bấm 🎙 Đọc từ để chấm thử.'; }
       catch (e) { $('#azStatus').textContent = '✗ ' + (/401|403|auth|key/i.test(e.message) ? 'Khoá hoặc vùng không đúng.' : e.message); }
