@@ -147,7 +147,8 @@
     if (!url) return Speech.say(head, slow ? 0.6 : undefined);
     if (window.speechSynthesis) speechSynthesis.cancel();
     if (audio) audio.pause();
-    audio = new Audio(url);
+    // dùng thẻ <audio> chung đã được mở khoá (iPhone chặn thẻ mới tạo sau khi chờ mạng)
+    if (window.Cham && Cham.el) { Cham.stop(); audio = Cham.el; audio.onended = null; audio.onerror = null; audio.src = url; } else audio = new Audio(url);
     audio.playbackRate = slow ? 0.7 : 1;
     if ('preservesPitch' in audio) audio.preservesPitch = true;
     try { await audio.play(); } catch (e) { Speech.say(head, slow ? 0.6 : undefined); }

@@ -49,18 +49,52 @@
     const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale()}"><voice name="${v}"><prosody rate="${slow ? '-35%' : '-5%'}">${esc(text)}</prosody></voice></speak>`;
     const data = await new Promise((ok, no) => synth.speakSsmlAsync(ssml, (r) => { synth.close(); r.audioData && r.audioData.byteLength ? ok(r.audioData) : no(new Error(r.errorDetails || 'Không tạo được giọng mẫu')); }, (e) => { synth.close(); no(new Error(e)); }));
     const buf = await ctx().decodeAudioData(data.slice(0));
+    buf._url = URL.createObjectURL(new Blob([data], { type: 'audio/mpeg' }));
     modelCache.set(k, buf);
     return buf;
   };
-  let playing = null;
-  C.stop = () => { if (playing) { try { playing.stop(); } catch (e) { /* đã dừng */ } playing = null; } };
-  C.play = (buf) => new Promise((done) => {
+  /* Phát bằng thẻ <audio> dùng chung (không dùng Web Audio để phát): trên iPhone, Web Audio bị tắt tiếng khi gạt nút im lặng
+     và bị chặn nếu không bắt đầu ngay trong cú chạm. Thẻ <audio> được "mở khoá" ở lần chạm đầu tiên rồi dùng lại mãi. */
+  const el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', '');
+  C.el = el;
+  const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+  let unlocked = false;
+  const unlock = () => {
+    if (unlocked) return;
+    unlocked = true;
+    try { if (!el.src || el.paused) { el.src = SILENT; const p = el.play(); if (p && p.catch) p.catch(() => { unlocked = false; }); } } catch (e) { unlocked = false; }
+    try { const c = ctx(); if (c.state === 'suspended') c.resume(); } catch (e) { /* không có Web Audio */ }
+  };
+  ['touchend', 'pointerdown', 'click', 'keydown'].forEach((t) => document.addEventListener(t, unlock, { capture: true, passive: true }));
+  let done0 = null;
+  C.stop = () => { try { el.pause(); } catch (e) { /* bỏ qua */ } if (done0) { const d = done0; done0 = null; d(); } };
+  // AudioBuffer → file WAV (để phát lại giọng bạn bằng thẻ <audio>)
+  function wavUrl(buf) {
+    const d = buf.getChannelData(0), sr = buf.sampleRate, n = d.length;
+    const ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+    return URL.createObjectURL(new Blob([ab], { type: 'audio/wav' }));
+  }
+  C.play = (buf, rate) => new Promise((done) => {
     C.stop();
     if (!buf) return done();
-    const c = ctx(); if (c.state === 'suspended') c.resume();
-    const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination);
-    s.onended = () => { if (playing === s) playing = null; done(); };
-    playing = s; s.start();
+    const url = buf._url || (buf._url = wavUrl(buf));
+    done0 = done;
+    const fin = () => { if (done0 === done) { done0 = null; done(); } };
+    el.onended = fin; el.onerror = fin;
+    el.src = url; el.playbackRate = rate || 1;
+    const p = el.play();
+    if (p && p.catch) p.catch(() => {
+      // trình duyệt chặn thẻ <audio>: thử Web Audio
+      try {
+        const c = ctx(); if (c.state === 'suspended') c.resume();
+        const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.onended = fin; s.start();
+      } catch (e) { fin(); }
+    });
   });
 
   // thu âm: giữ bản gốc (để nghe lại) và bản 16 kHz PCM 16-bit (để gửi Azure)

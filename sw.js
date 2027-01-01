@@ -1,6 +1,6 @@
 /* Cho app mở được khi không có mạng (điện thoại, tàu xe…).
    Có mạng: luôn lấy bản mới nhất rồi cất vào bộ nhớ đệm. Mất mạng: dùng bản đã cất. */
-const CACHE = 'kho-tu-v19';
+const CACHE = 'kho-tu-v20';
 const CDN = ['cdn.jsdelivr.net'];
 
 self.addEventListener('install', (e) => {
